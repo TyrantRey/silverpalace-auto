@@ -60,3 +60,49 @@ class OcrTests(unittest.TestCase):
 
     def test_server_script_ships(self):
         self.assertTrue(look.SERVER.is_file())
+
+
+class LanguageTests(unittest.TestCase):
+    def test_traditional_pages_become_the_simplified_text_the_bot_matches(self):
+        for traditional, simplified in [
+            ("點擊空白處繼續", "点击空白处继续"), ("開始競秘", "开始竞秘"), ("紅藤盡頭", "红藤尽头"),
+            ("領取獎勵", "领取奖励"), ("重新挑戰", "重新挑战"), ("購買鐵幣", "购买铁币"), ("行程不足", "行程不足"),
+            ("桌邊服務", "桌边服务"), ("下一回合", "下一回合"), ("剩餘出牌次數", "剩余出牌次数"), ("棄牌", "弃牌"),
+            ("對手得分", "对手得分"), ("已通關 3/3", "已通关 3/3"), ("解鎖條件", "解锁条件"), ("知情者 2/5", "知情者 2/5"),
+        ]:  # fmt: skip
+            self.assertEqual(look.simplify(traditional), simplified)
+
+    def test_characters_windows_does_not_map(self):
+        self.assertEqual(look.simplify("最後一戰 煙燻拉格"), "最后一战 烟熏拉格")
+
+    def test_every_card_name_survives_a_round_trip(self):
+        """Names are matched in Simplified: converting must leave them alone."""
+        from silverpalace import market
+
+        for name in [*market.WEIGHTS, *market.LAGER]:
+            self.assertEqual(look.simplify(name), name)
+
+    def test_simplified_and_ascii_unchanged(self):
+        for text in ("开始竞秘", "5|购买", "Alt", ""):
+            self.assertEqual(look.simplify(text), text)
+
+    def test_setting(self):
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as d, patch.object(look, "SETTING", Path(d) / "language.txt"):
+            self.assertEqual(look.language(), "zh-Hans-CN")
+            look.set_language("zh-Hant-TW")
+            self.assertEqual(look.language(), "zh-Hant-TW")
+            look.SETTING.write_text("klingon")
+            self.assertEqual(look.language(), "zh-Hans-CN")
+            with self.assertRaises(ValueError):
+                look.set_language("klingon")
+
+    def test_look_returns_simplified_lines(self):
+        word = {"t": "開始競秘", "x": 1600, "y": 970, "w": 130, "h": 30}
+        with (
+            patch.object(look.capture, "grab", return_value=("frame.png", {})),
+            patch.object(look, "ocr", return_value=[{"t": "開 始 競 秘", "w": [word]}]),
+        ):
+            self.assertEqual(look.look()[0], [dict(t="开始竞秘", cx=1665, cy=985)])

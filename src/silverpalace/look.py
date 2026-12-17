@@ -1,7 +1,11 @@
 """Capture the game window and read its text with the OCR built into Windows (no model ships with the program).
 
+The game may be set to Simplified or Traditional Chinese. Traditional text is converted to Simplified
+right after OCR, so every page, button and card name elsewhere in the program is matched in Simplified only.
+
 Usage: python -m silverpalace.look [x0 y0 x1 y1]   (region in client px)"""
 
+import ctypes
 import glob
 import json
 import os
@@ -14,11 +18,41 @@ import threading
 import time
 
 from . import capture
-from .paths import RESOURCES
+from .paths import DATA, RESOURCES
 
 SERVER = RESOURCES / "ocr_server.ps1"
 SHOT = os.path.join(tempfile.gettempdir(), "sp_shot.png")
-LANG = "zh-Hans-CN"  # the game must be set to Simplified Chinese
+LANGUAGES = {"zh-Hans-CN": "简体中文", "zh-Hant-TW": "繁體中文"}  # game languages the bot reads
+LANG = "zh-Hans-CN"
+SETTING = DATA / "language.txt"  # the game language chosen in the window; missing = LANG
+# Traditional characters that Windows' own mapping (LCMapStringEx) leaves alone or maps to a rare form.
+EXTRA = str.maketrans("後燻薰乾麼麽於徵嚐鑑蹟夥慾鍾麪盃菸", "后熏熏干么么于征尝鉴迹伙欲钟面杯烟")
+
+
+def language():
+    """OCR language of the game text."""
+    try:
+        lang = SETTING.read_text(encoding="utf-8").strip()
+    except OSError:
+        return LANG
+    return lang if lang in LANGUAGES else LANG
+
+
+def set_language(lang):
+    if lang not in LANGUAGES:
+        raise ValueError(lang)
+    SETTING.write_text(lang, encoding="utf-8")
+
+
+def simplify(s):
+    """Traditional Chinese -> Simplified, character by character. Simplified text comes back unchanged."""
+    if not s or s.isascii():
+        return s
+    out = ctypes.create_unicode_buffer(len(s) + 1)
+    n = ctypes.windll.kernel32.LCMapStringEx("zh-CN", 0x02000000, s, len(s), out, len(s) + 1, None, None, 0)
+    return (out.value if n else s).translate(EXTRA)
+
+
 LANG_ERR = "缺少文字识别语言包"  # campaign.py stops at once on this prefix instead of retrying
 
 
@@ -49,8 +83,8 @@ def _ask(path, lang):
     if not box:
         raise TimeoutError("ocr server hung")
     txt = box[0].decode("utf-8", "replace").strip()
-    if txt.startswith("NOLANG") and lang != LANG:
-        return _ask(path, LANG)  # digits read with any language
+    if txt.startswith("NOLANG") and lang not in LANGUAGES:
+        return _ask(path, language())  # digits read with any language
     if txt.startswith("NOLANG"):
         raise SystemExit(f"{LANG_ERR}：请在 Windows「设置 → 时间和语言 → 语言」里安装 {lang} 的光学字符识别（OCR）")
     if not txt or txt.startswith("ERR"):
@@ -58,9 +92,11 @@ def _ask(path, lang):
     return json.loads(txt)
 
 
-def ocr(path, lang=LANG):
-    """Text lines of an image: [{t, w: [{t, x, y, w, h}]}]. Restarts the OCR process once if it fails."""
+def ocr(path, lang=None):
+    """Text lines of an image: [{t, w: [{t, x, y, w, h}]}], in `lang` or the game language.
+    Restarts the OCR process once if it fails."""
     global _srv
+    lang = lang or language()
     mine = os.path.join(tempfile.gettempdir(), f"sp_ocr_{os.getpid()}_")
     tmp = f"{mine}{time.time_ns()}.png"
     shutil.copyfile(path, tmp)  # WinRT may keep the file open: a new name each time
@@ -115,7 +151,7 @@ def look(region=None):
         cy = oy + (y0 + y1) / 2 / f
         if "UID" in l["t"].upper() or (cx < 420 and cy > 1035):
             continue  # account id corner: never read or log it
-        lines.append(dict(t=clean(l["t"]), cx=int(cx), cy=int(cy)))
+        lines.append(dict(t=simplify(clean(l["t"])), cx=int(cx), cy=int(cy)))
     return lines, box
 
 

@@ -20,6 +20,7 @@ from pathlib import Path
 
 from PIL import ImageTk
 
+from . import look
 from .artwork import banner
 from .paths import DATA, RESOURCES, command
 
@@ -461,7 +462,14 @@ class App(tk.Tk):
             variable=self.rewards,
             command=self.refresh,
         )
-        for c in [self.reward, *self.controls]:
+        self.traditional = tk.BooleanVar(value=look.language() == "zh-Hant-TW")
+        self.lang_box = tk.Checkbutton(
+            self.settings,
+            text="游戏是繁體中文",
+            variable=self.traditional,
+            command=lambda: look.set_language("zh-Hant-TW" if self.traditional.get() else "zh-Hans-CN"),
+        )
+        for c in [self.reward, self.lang_box, *self.controls]:
             c.config(
                 bg=BG,
                 selectcolor=CARD,
@@ -569,9 +577,9 @@ class App(tk.Tk):
         for k, (lbl, line) in self.tabs.items():
             lbl.config(fg=GOLD if key == k else MUTED)
             line.config(bg=GOLD if key == k else BG)
-        for c in (self.reward, *self.controls):
+        for c in (self.reward, self.lang_box, *self.controls):
             c.pack_forget()
-        for c in [self.reward] if key == "card" else self.controls:
+        for c in [self.reward, self.lang_box] if key == "card" else self.controls:
             c.pack(side="left", padx=(0, 13))
         if key == "card":
             self.coffee_hint.pack_forget()
@@ -856,7 +864,7 @@ class App(tk.Tk):
                 else ("运行时请勿移动鼠标或最小化游戏" if ready else "请打开中文版游戏，客户区设为 1920 × 1080")
             )
         )
-        for c in [self.reward, *self.controls]:
+        for c in [self.reward, self.lang_box, *self.controls]:
             c.config(state="disabled" if running or self.busy else "normal")
         for m in self.mode_cards:
             m.set(not (running or self.busy))
