@@ -1,6 +1,6 @@
-# Push a tag like v1.0.10 (matching VER in launcher.py), or run it by hand (workflow_dispatch) to tag the
-# current commit as v<VER>; either way it builds on Windows and publishes a release
-# with the same two files build.ps1 -Public makes: SilverPalace-v<ver>.exe and SilverPalace-v<ver>-win64.zip.
+# Push a tag like v1.0.14 (matching `version` in pyproject.toml), or run it by hand (workflow_dispatch) to tag the
+# current commit as v<version>. Either way it tests, builds on Windows and publishes a release with
+# SilverPalace-v<ver>.exe, SilverPalace-v<ver>-win64.zip and the Python wheel.
 name: release
 
 on:
@@ -17,51 +17,59 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-python@v5
+      - uses: astral-sh/setup-uv@v6
         with:
-          python-version: '3.11'
+          enable-cache: true
 
-      - name: Install dependencies
-        run: python -m pip install pyinstaller onnxocr-ppocrv6==0.0.1 onnxruntime opencv-python numpy pillow mss
+      - name: Install the locked environment
+        run: uv sync --locked
 
-      - name: Check tag matches launcher version
-        if: startsWith(github.ref, 'refs/tags/')
+      - name: Read version
+        id: version
         shell: pwsh
         run: |
-          $ver = python -c "import re; print(re.search(r'VER = .([0-9.]+)', open('launcher.py', encoding='utf-8').read())[1])"
-          if ("v$ver" -ne '${{ github.ref_name }}') { throw "launcher.py VER is $ver but the tag is ${{ github.ref_name }}" }
+          $ver = uv version --short
+          if (-not $ver) { throw 'no version in pyproject.toml' }
+          if ('${{ github.ref_type }}' -eq 'tag' -and "v$ver" -ne '${{ github.ref_name }}') {
+            throw "pyproject.toml version is $ver but the tag is ${{ github.ref_name }}"
+          }
+          "ver=$ver" >> $env:GITHUB_OUTPUT
 
-      - name: Build
-        shell: powershell
+      - name: Test
+        run: uv run pytest
+
+      - name: Build wheel and sdist
+        run: uv build --out-dir dist_public
+
+      - name: Build the Windows program
+        shell: pwsh
         run: .\build.ps1 -Public
 
       - name: Collect files
-        id: files
         shell: pwsh
         run: |
-          $ver = python -c "import re; print(re.search(r'VER = .([0-9.]+)', open('launcher.py', encoding='utf-8').read())[1])"
-          $exe = "dist_public\SilverPalace-v$ver.exe"
-          $zip = "dist_public\SilverPalace-v$ver-win64.zip"
-          if (-not (Test-Path $exe)) { throw "missing $exe" }
-          if (-not (Test-Path $zip)) { throw "missing $zip" }
-          Get-Item $exe, $zip | Format-Table Name, Length
-          "ver=$ver" >> $env:GITHUB_OUTPUT
+          $ver = '${{ steps.version.outputs.ver }}'
+          $files = "dist_public\SilverPalace-v$ver.exe", "dist_public\SilverPalace-v$ver-win64.zip"
+          foreach ($f in $files) { if (-not (Test-Path $f)) { throw "missing $f" } }
+          Get-Item $files, dist_public\*.whl | Format-Table Name, Length
 
       - uses: actions/upload-artifact@v4
         with:
-          name: SilverPalace-v${{ steps.files.outputs.ver }}
+          name: SilverPalace-v${{ steps.version.outputs.ver }}
           path: |
-            dist_public/SilverPalace-v${{ steps.files.outputs.ver }}.exe
-            dist_public/SilverPalace-v${{ steps.files.outputs.ver }}-win64.zip
+            dist_public/SilverPalace-v${{ steps.version.outputs.ver }}.exe
+            dist_public/SilverPalace-v${{ steps.version.outputs.ver }}-win64.zip
+            dist_public/*.whl
 
       - name: Publish release
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $ver = '${{ steps.files.outputs.ver }}'
+          $ver = '${{ steps.version.outputs.ver }}'
           $tag = "v$ver"
-          $notes = if (Test-Path release_notes.md) { 'release_notes.md' } else { $null }
-          $ghArgs = @('release', 'create', $tag, "dist_public\SilverPalace-v$ver.exe", "dist_public\SilverPalace-v$ver-win64.zip", '--title', $tag, '--target', '${{ github.sha }}')
-          if ($notes) { $ghArgs += @('--notes-file', $notes) } else { $ghArgs += @('--notes', '') }
+          $whl = (Get-Item dist_public\*.whl).FullName
+          $ghArgs = @('release', 'create', $tag, "dist_public\SilverPalace-v$ver.exe", "dist_public\SilverPalace-v$ver-win64.zip", $whl,
+                      '--title', $tag, '--target', '${{ github.sha }}')
+          if (Test-Path release_notes.md) { $ghArgs += @('--notes-file', 'release_notes.md') } else { $ghArgs += @('--notes', '') }
           gh @ghArgs

@@ -1,0 +1,47 @@
+[project]
+name = "silverpalace-auto"
+version = "1.1.0"
+description = "SilverPalace 白银之城自动助手：竞秘 · 红藤秘弈 与 咖啡工坊"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+classifiers = ["Operating System :: Microsoft :: Windows", "Programming Language :: Python :: 3"]
+dependencies = [
+    "numpy>=2",
+    "opencv-python-headless>=4.10",
+    "pillow>=11",
+]
+
+[project.gui-scripts]
+silverpalace = "silverpalace.__main__:main"
+
+[project.scripts]
+silverpalace-game = "silverpalace.game:main"
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.8"]
+build = ["pyinstaller>=6.11"]
+
+[build-system]
+requires = ["uv_build>=0.9,<1"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "silverpalace"
+
+[tool.uv]
+default-groups = ["dev", "build"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["packaging"]
+
+[tool.ruff]
+line-length = 120
+src = ["src", "packaging", "tests"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]
+# E741: single-letter names such as `l` for an OCR line are used throughout the bot code.
+ignore = ["E741"]

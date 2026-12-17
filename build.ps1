@@ -1,60 +1,49 @@
-﻿# Builds dist\SilverPalace\SilverPalace.exe (one folder; zip it for a release).
-# Needs: pip install pyinstaller onnxocr-ppocrv6==0.0.1 onnxruntime opencv-python numpy pillow mss
+﻿# Builds the Windows program with PyInstaller from the locked uv environment.
+#   .\build.ps1          -> dist\SilverPalace\SilverPalace.exe (one folder)
+#   .\build.ps1 -Public  -> dist_public\SilverPalace-v<ver>-win64.zip and SilverPalace-v<ver>.exe (release files)
+# The version comes from pyproject.toml.
 param([switch]$Public)
 $ErrorActionPreference = 'Stop'
 $d = $PSScriptRoot
-$models = python -c "import onnxocr,pathlib; print(pathlib.Path(onnxocr.__file__).parent/'models'/'ppocrv6'/'small')"
-if (-not (Test-Path -LiteralPath "$models/rec/rec.onnx")) { throw "Missing PP-OCRv6 small" }
-# -Public: use the original icon_public.ico (for releases). Otherwise a local icon.ico wins if you made one.
-$ico = if (-not $Public -and (Test-Path "$d\icon.ico")) { "$d\icon.ico" } else { "$d\icon_public.ico" }
-$icon = '--icon', $ico, '--add-data', "$ico;."
-$dist = if ($Public) { "$d\dist_public" } else { "$d\dist" }
-$hidden = 'coffee','campaign','clicker','pilot','auto','market','strategy','advise','game','look','capture','recog','act','score' | % { '--hidden-import'; $_ }
-$ex = 'torch','torchvision','torchaudio','tensorflow','tensorboard','matplotlib','pandas','scipy','IPython','jupyter','notebook',
-      'simulate','evaluate_scenarios','evaluate_ocr','audit_hands','sympy','sklearn','transformers','paddle','numba','llvmlite','pyarrow','PyQt5','PyQt6','PySide6','pytest','setuptools' | % { '--exclude-module'; $_ }
-python -m PyInstaller --noconfirm --windowed --name SilverPalace --distpath $dist --workpath "$d\build" --specpath "$d\build" `
-  --paths $d --paths "$d\coffee" @hidden @ex --exclude-module rapidocr_onnxruntime --add-data "$models;onnxocr/models/ppocrv6/small" `
-  --add-data "$d\templates;templates" --add-data "$d\cards.json;." --add-data "$d\ocr.ps1;." --add-data "$d\ocr_server.ps1;." `
-  --add-data "$d\coffee\ui.npz;." @icon "$d\app.pyw"
+Push-Location $d
+try {
+    # -Public always uses the shipped icon; otherwise a local icon.ico wins if you made one.
+    $ico = Join-Path $d 'src\silverpalace\icon_public.ico'
+    if (-not $Public -and (Test-Path "$d\icon.ico")) { $ico = "$d\icon.ico" }
+    $dist = if ($Public) { "$d\dist_public" } else { "$d\dist" }
 
-if ($LASTEXITCODE) { throw "PyInstaller failed" }
-# Image capture never uses the optional FFmpeg video backend.
-$bundle = Join-Path $dist 'SilverPalace/_internal'
-Get-ChildItem -LiteralPath $bundle -Filter 'opencv_videoio_ffmpeg*.dll' -File -Recurse | ForEach-Object {
-    Remove-Item -LiteralPath $_.FullName
-}
+    uv run --locked pyinstaller --noconfirm --windowed --name SilverPalace `
+        --distpath $dist --workpath "$d\build" --specpath "$d\build" --icon $ico `
+        --collect-submodules silverpalace --collect-data silverpalace "$d\packaging\entry.py"
+    if ($LASTEXITCODE) { throw 'PyInstaller failed' }
 
-# Some wheels embed the runtime in the Python extension. Keep the separate
-# native API DLL whenever the packed application actually needs it.
-$native = Join-Path $bundle 'onnxruntime/capi/onnxruntime.dll'
-$parked = Join-Path $d 'build/standalone-ort.dll'
-$program = Join-Path $dist 'SilverPalace/SilverPalace.exe'
-function Test-PackagedOcr {
-    $report = Join-Path $d 'build/sp_selftest.txt'
-    if (Test-Path -LiteralPath $report) { Remove-Item -LiteralPath $report }
-    $previousTemp = $env:TEMP
+    # Image matching never uses OpenCV's optional FFmpeg video backend.
+    Get-ChildItem -LiteralPath "$dist\SilverPalace\_internal" -Filter 'opencv_videoio_ffmpeg*.dll' -File -Recurse |
+        Remove-Item
+
+    # The packed program must import every part and find its data files.
+    $report = Join-Path $d 'build\sp_selftest.txt'
+    Remove-Item -LiteralPath $report -ErrorAction SilentlyContinue
+    $oldTemp = $env:TEMP; $oldTmp = $env:TMP
     try {
-        $env:TEMP = Join-Path $d 'build'
-        $proc = Start-Process -FilePath $program -ArgumentList 'selftest' -PassThru -WindowStyle Hidden
-    } finally { $env:TEMP = $previousTemp }
-    if (-not $proc.WaitForExit(60000)) { throw 'OCR selftest timed out' }
-    return ((Test-Path -LiteralPath $report) -and ((Get-Content -LiteralPath $report -Encoding UTF8) -contains 'ok'))
-}
-$passed = $false
-if (Test-Path -LiteralPath $native) {
-    Move-Item -LiteralPath $native -Destination $parked -Force
-    try { $passed = Test-PackagedOcr }
-    finally { if (-not $passed) { Move-Item -LiteralPath $parked -Destination $native } }
-}
-if (-not $passed -and -not (Test-PackagedOcr)) { throw 'Packaged OCR selftest failed' }
+        $env:TEMP = Join-Path $d 'build'; $env:TMP = $env:TEMP
+        $proc = Start-Process -FilePath "$dist\SilverPalace\SilverPalace.exe" -ArgumentList 'selftest' -PassThru
+        if (-not $proc.WaitForExit(60000)) { $proc.Kill(); throw 'Selftest timed out' }
+    } finally { $env:TEMP = $oldTemp; $env:TMP = $oldTmp }
+    if (-not (Test-Path -LiteralPath $report)) { throw 'Selftest wrote no report' }
+    $lines = @(Get-Content -LiteralPath $report -Encoding UTF8)
+    $lines | ForEach-Object { "selftest: $_" }
+    if ($lines -notcontains 'ok') { throw 'Packaged selftest failed' }
 
-# -Public also makes one shareable file: dist_public\SilverPalace-v<ver>.exe = launcher.py (onefile) + the program zip appended.
-# First run unpacks to %LOCALAPPDATA%\SilverPalace\<ver>, later runs start at once. Bump VER in launcher.py per release.
-if ($Public) {
-  $ver = python -c "import re,sys; print(re.search(r'VER = .([0-9.]+)', open(sys.argv[1], encoding='utf-8').read())[1])" "$d\launcher.py"
-  python -m PyInstaller --noconfirm --onefile --windowed --name SilverPalace --icon "$d\icon_public.ico" `
-    --distpath "$d\build\launch" --workpath "$d\build\lwork" --specpath "$d\build" "$d\launcher.py"
-  if ($LASTEXITCODE) { throw "Launcher build failed" }
-  python "$d\package_release.py" $ver
-  if ($LASTEXITCODE) { throw "Release packaging failed" }
-}
+    if ($Public) {
+        # One shareable file: the launcher (onefile) with the release zip appended.
+        # It unpacks to %LOCALAPPDATA%\SilverPalace\<ver> on first run.
+        $ver = uv version --short
+        if ($LASTEXITCODE -or -not $ver) { throw 'Could not read the version from pyproject.toml' }
+        uv run --no-sync pyinstaller --noconfirm --onefile --windowed --name SilverPalace --icon $ico `
+            --distpath "$d\build\launch" --workpath "$d\build\lwork" --specpath "$d\build" "$d\packaging\launcher.py"
+        if ($LASTEXITCODE) { throw 'Launcher build failed' }
+        uv run --no-sync python "$d\packaging\package_release.py" $ver
+        if ($LASTEXITCODE) { throw 'Release packaging failed' }
+    }
+} finally { Pop-Location }

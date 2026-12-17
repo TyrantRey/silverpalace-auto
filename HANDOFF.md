@@ -1,6 +1,6 @@
 ﻿# 竞秘 / 红藤秘弈 自动脚本 — 交接文档
 
-更新：2026-12-14 17:25。脚本目录：仓库根目录。
+更新：2026-12-17。代码在 `src/silverpalace/`，用 uv 管理（`uv sync`）。运行时文件（`auto.log`、`state.json` 等）从源码运行时在 `%LOCALAPPDATA%\SilverPalace\data`，发行版在 exe 所在文件夹。
 
 ## 1. 目标与硬性规则
 
@@ -22,7 +22,7 @@
 ## 2. 怎么运行 / 停止
 
 **启动**
-- 唯一入口：双击桌面「SilverPalace 自动助手」（`app.pyw`），或 Release 里的 `SilverPalace.exe`。
+- 唯一入口：`uv run silverpalace`（`app.py`），或 Release 里的 `SilverPalace.exe`。
 - 点「开始 / 继续」：没开点击助手就弹 UAC 启动 `clicker.py`，然后运行 `campaign.py`（菜单流程）→ `pilot.py`（局内）。
 - 日志超过 45 秒没动静，看门狗会自动重来，卡住的位置记在 `hang_trace.txt`。
 
@@ -46,16 +46,15 @@
 |---|---|
 | `campaign.py` | 菜单流程：开局、结算、领奖、换角色；对局内交给 `pilot.py` |
 | `pilot.py` | 对局内循环：出牌、弃牌、商店 |
-| `auto.py` | 旧主循环，现在只有 `price()` 还在被 `pilot.py` 使用 |
 | `advise.py` | 计分模型 `evaluate()` 和穷举最佳出牌 `solve()`，包含各知情者的加成模型 |
 | `score.py` | 牌型分类 `classify` 和基础分 |
-| `game.py` | 截图、读手牌、`select()` 选牌、`money()` 读钱。也可在命令行用（见第 7 节） |
+| `game.py` | 截图、读手牌、`select()` 选牌、`money()` 读钱、`price()` 读价格。也可在命令行用（见第 7 节） |
 | `recog.py` | 手牌识别：模板字形加 HSV 花色 |
-| `look.py` + `ocr_server.ps1` | 常驻 WinRT OCR 进程，每次约 0.3 秒 |
+| `look.py` + `ocr_server.ps1` | 常驻 WinRT OCR 进程，每次约 0.3 秒。需要系统装有简体中文 OCR 语言包，程序不带识别模型 |
 | `act.py` | 给管理员点击器（127.0.0.1:47321）发点击。点击器在需要时自己把游戏切到前台，空闲 8 秒后把焦点还回去 |
 | `clicker.py` | 以管理员身份运行的点击服务（真实鼠标输入、后台截图） |
-| `app.pyw` | 界面，也是唯一的启动入口 |
-| `cards.json` | 卡牌库：约 80 张卡的 `pri` 优先级、`arch` 路线、`knower`、`desc`。我手调的优先级都在这里 |
+| `app.py` | 界面；`__main__.py` 是入口，按模式词分派 `card` / `clicker` / `coffee` |
+| `market.py` | 商店白名单和权重（`WEIGHTS`、`LAGER`） |
 | `state.json` | 当前局状态：知情者、牌型等级、印章、回合、各难度目标分历史 |
 
 **坐标**
@@ -114,6 +113,8 @@
 **花色代码：** M 月牙，R 蔷薇，S 雪花，F 羽毛。
 
 ## 5. 当前策略（strategy.py / advise.py / market.py 里的规则）
+
+> 本节部分内容写的是已删除的旧主循环 `auto.py`（`cur_arch`、`shop_once`、`do_hand`、`discard_plan`）。现在实际运行的规则以 `strategy.py` 和 `market.py` 为准。
 
 **路线**
 - `cur_arch()` 固定返回 **同族**。
@@ -175,7 +176,7 @@
 1. 先在界面上点「停止」。
 2. 用 `game.py look` 看脚本读到的状态和它给的建议。
 3. 自己判断最佳操作，再用 `game.py` 执行：
-   - `python -I -X utf8 game.py look`：读状态和手牌，给出前 3 个建议。
+   - `uv run silverpalace-game look`：读状态和手牌，给出前 3 个建议（下面的 `game.py` 都是 `uv run silverpalace-game`）。
    - `game.py play 1 2 3`：出牌。`game.py discard 4 5`：弃牌。
    - `game.py click X Y [等待秒数]`：点击并打印屏幕文字。`game.py text`：只读文字。
    - 下一回合：点 (1203,967)，在约 6 秒内读横幅里的对手得分，再点 (960,300) 关掉横幅。

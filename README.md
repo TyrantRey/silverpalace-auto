@@ -1,4 +1,4 @@
-<p align="center"><img src="icon_public.png" width="160" alt="SilverPalace 自动助手图标"></p>
+<p align="center"><img src="src/silverpalace/icon_public.png" width="160" alt="SilverPalace 自动助手图标"></p>
 
 <h1 align="center">SilverPalace 白银之城自动助手</h1>
 
@@ -6,8 +6,8 @@
 
 | 活动 | 脚本 | 做什么 |
 |---|---|---|
-| 竞秘 · 红藤秘弈 | `campaign.py` → `pilot.py` | 自动打完每个角色的三个难度，3/3 后切到下一个角色；输了直接重新挑战；从不点「红藤尽头」；界面默认勾选自动领奖，每次消耗 5 行程，遇到补充提示只取消 |
-| 咖啡工坊 | `coffee/coffee.py` | 日常营业：自动打所有未通关关卡并领奖；日常·速刷：理论与实践做 5 杯就退出领奖，循环到体力不够；峰值营业：每局做满并领奖，循环到体力不够 |
+| 竞秘 · 红藤秘弈 | `silverpalace.campaign` → `silverpalace.pilot` | 自动打完每个角色的三个难度，3/3 后切到下一个角色；输了直接重新挑战；从不点「红藤尽头」；界面默认勾选自动领奖，每次消耗 5 行程，遇到补充提示只取消 |
+| 咖啡工坊 | `silverpalace.coffee` | 日常营业：自动打所有未通关关卡并领奖；日常·速刷：理论与实践做 5 杯就退出领奖，循环到体力不够；峰值营业：每局做满并领奖，循环到体力不够 |
 
 ## 下载即用（不用装 Python）
 
@@ -21,40 +21,50 @@
 ## 使用前须知
 
 1. **游戏客户区必须是 1920×1080**（窗口化或全屏都行）。竞秘的识别按这个分辨率做，其他分辨率会直接停下并提示「游戏最小化或尺寸变化」。
-2. **游戏语言要选简体中文**：识别读的是简体按钮和文字，游戏设成繁体或其他语言时竞秘认不出画面。电脑系统是繁体 Windows 没关系（v1.0.8 起）。
-3. **需要管理员权限**：游戏以管理员运行，点击助手也必须是管理员。打开程序时会弹出一次「是否允许此应用更改设备」，点「是」；点「否」程序不会打开。
-4. **运行时会占用鼠标**：游戏不接受后台点击，每次点击会把游戏短暂切到前台，挂机时没法正常用电脑。游戏窗口不能最小化（被别的窗口挡住没关系）。
-5. **首次打开可能弹出「Windows 已保护你的电脑」**：程序没有数字签名，点「更多信息 → 仍要运行」。
-6. 游戏放在第二块屏幕上运行未经测试。
-
-自己打包：`powershell -ExecutionPolicy Bypass -File build.ps1 -Public`（在 dist_public 生成 ZIP 和单文件 EXE）
+2. **游戏语言要选简体中文**：识别读的是简体按钮和文字，游戏设成繁体或其他语言时竞秘认不出画面。
+3. **竞秘需要 Windows 自带的简体中文文字识别（OCR）**：程序不再附带识别模型，改用系统 OCR。简体中文 Windows 一般已自带；繁体或其他语言的系统要先装一次，用管理员 PowerShell 运行 `Add-WindowsCapability -Online -Name "Language.OCR~~~zh-CN~0.0.1.0"`（或在「设置 → 时间和语言 → 语言」里添加「中文（简体，中国）」并勾选光学字符识别）。没装时竞秘会停下并提示「缺少文字识别语言包」。咖啡工坊不需要。
+4. **需要管理员权限**：游戏以管理员运行，点击助手也必须是管理员。打开程序时会弹出一次「是否允许此应用更改设备」，点「是」；点「否」程序不会打开。
+5. **运行时会占用鼠标**：游戏不接受后台点击，每次点击会把游戏短暂切到前台，挂机时没法正常用电脑。游戏窗口不能最小化（被别的窗口挡住没关系）。
+6. **首次打开可能弹出「Windows 已保护你的电脑」**：程序没有数字签名，点「更多信息 → 仍要运行」。
+7. 游戏放在第二块屏幕上运行未经测试。
 
 ## 从源码启动
 
-双击桌面「SilverPalace 自动助手」，或：
+需要 [uv](https://docs.astral.sh/uv/)（它会按 `uv.lock` 装好 Python 3.11 和全部依赖，不需要 pip）：
 
 ```
-pythonw -I -X utf8 app.pyw
+uv sync
+uv run silverpalace
 ```
 
-- 程序打开时就要管理员权限（弹一次 UAC），之后竞秘的点击助手 `clicker.py` 和咖啡脚本都不再弹窗。
+- 程序打开时就要管理员权限（弹一次 UAC），之后竞秘的点击助手和咖啡脚本都不再弹窗。
+- 从源码运行时，日志和进度存在 `%LOCALAPPDATA%\SilverPalace\data`。
 - 开始之后如果没有跑起来，运行记录里会写原因。第一次玩竞秘请先手动打完新手教学。
 - 两个脚本不能同时跑。F8 随时停止。
 
-## 依赖
+## 开发
 
-Python 3.11，`pip install onnxocr-ppocrv6==0.0.1 onnxruntime opencv-python numpy pillow mss`
+```
+uv run pytest                 # 测试
+uv run ruff check .           # 检查
+uv run ruff format .          # 格式化
+uv build                      # 打 wheel / sdist 到 dist
+powershell -ExecutionPolicy Bypass -File build.ps1 -Public   # 在 dist_public 生成 ZIP 和单文件 EXE
+```
 
-游戏窗口要求：简体中文界面、1920×1080 客户区。
+运行时依赖只有 `numpy`、`opencv-python-headless`、`pillow`（见 `pyproject.toml`）。不含任何识别模型或机器学习运行库：文字用 Windows 自带 OCR，手牌和咖啡界面用模板图片匹配。
 
-## 主要文件
+推送 `v<版本号>` 标签后，GitHub Actions 会测试、打包并发布（`.github/workflows/release.yml`）；版本号只写在 `pyproject.toml`。
 
-- `app.pyw` 界面
+## 主要文件（`src/silverpalace/`）
+
+- `app.py` 界面，`__main__.py` 入口（`python -m silverpalace [card|clicker|coffee|selftest]`）
 - `campaign.py` 菜单流程（开局、结算、领奖、换角色）
 - `pilot.py` 局内循环（出牌、弃牌、商店）
 - `strategy.py` / `advise.py` / `market.py` / `score.py` 决策和计分
-- `look.py` 文字识别（PP-OCRv6 small，Windows OCR 兜底）、`capture.py` 后台截图、`recog.py` 手牌识别
+- `look.py` 文字识别（Windows OCR，经 `ocr_server.ps1`）、`capture.py` 后台截图、`recog.py` 手牌识别（`templates/`）
 - `clicker.py` 管理员点击助手（127.0.0.1:47321）
+- `coffee.py` 咖啡工坊（界面模板在 `coffee_ui/`）
 - `HANDOFF.md` 机制、攻略和交接说明
 
 ## 声明
@@ -64,4 +74,4 @@ Python 3.11，`pip install onnxocr-ppocrv6==0.0.1 onnxruntime opencv-python nump
 
 ### 发布包检查
 
-执行 `powershell -ExecutionPolicy Bypass -File build.ps1 -Public`。脚本移除可选的视频解码库，检测是否需要额外的 ONNX Runtime DLL，并运行打包后的 OCR 自检。检查失败会停止构建。发行包只包含 PP-OCRv6 small 的检测、识别权重和字典。封包时会检查开发模块和文件清单，校验 ZIP、EXE 中的压缩数据，并输出文件大小。
+`build.ps1` 用 `uv.lock` 锁定的环境打包，移除 OpenCV 可选的视频解码库，并运行打包后程序的自检（各部分能导入、模板和 OCR 脚本齐全）。`-Public` 还会检查发行包：不得含模型文件（`.onnx`、`.pt`、`.npz`）、机器学习运行库或开发工具，并校验 ZIP、EXE 的压缩数据。任一检查失败都会停止构建。

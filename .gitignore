@@ -1,32 +1,18 @@
-# runtime output (logs and screenshots can contain the game UID)
-*.log
-*.png
-*.jpg
-!templates/*.png
-pilot_run.txt
-hang_trace.txt
-probe_*.txt
-state.json
-character.json
-losses.txt
-*.tmp
-coffee/*.flag
+# Python / uv
+.venv/
 __pycache__/
-# old backups
-*_backup.py
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# build output
 build/
 dist/
-*.ico
-!icon_public.png
-!icon_public.ico
 dist_public/
-window.txt
-art/
-campaign.pid
-card.stop
-next.json
-*_error.txt
-clicker.log.old
-char_done.png
 
-cache/onnxruntime/
+# local, never shipped: runtime output can contain the game UID
+*.log
+*.jpg
+*.tmp
+/icon.ico
+/art/
