@@ -166,7 +166,8 @@ def _main():
                 losses = 0
                 click(*FIX["结算"], 5)
                 continue
-            if ("点击空白处继续" in t or "点击任意处继续" in t) and "回合" not in t:
+            # the Taiwan client says 點選 where the Simplified one says 点击
+            if re.search("点[击选](空白|任意)处继续", t) and "回合" not in t:
                 click(*FIX["继续"], 3)
                 continue
             if "领取奖励" in t:

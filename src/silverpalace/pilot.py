@@ -13,6 +13,17 @@ from .target_guard import confirmed_target
 
 LAST = ""
 CLICKS = 0
+# crops (box, enlargement) around "回合 2/10" between the two portraits, best first
+ROUND_READS = [
+    ((1400, 0, 1920, 400), 3),
+    ((1400, 0, 1920, 400), 2),
+    ((1480, 60, 1900, 180), 2),
+    ((1480, 60, 1900, 180), 3),
+    ((1620, 60, 1760, 130), 2),
+    ((1630, 70, 1750, 105), 2),
+]
+ME_BOX = (1576, 137, 1656, 177)  # the number after 我方：
+SCORE_STRIP = (1480, 130, 1900, 180)  # "我方：0" and "对方：150"
 
 
 def log(*a):
@@ -58,6 +69,34 @@ def text(lines):
 
 def num(box):
     return game.read_num(box, grab=False)
+
+
+def round_label():
+    """The line "回合9/10", read from crops of the last frame, or None. The Traditional OCR drops the label
+    or its first number depending on crop and scale, so two different crops must give the same text."""
+    seen = set()
+    for box, scale in ROUND_READS:
+        for line in look.zoom(box, scale):
+            match = re.search(r"回合(\d{1,2})/(\d{1,2})$", text([line]))
+            if match and 1 <= int(match[1]) <= int(match[2]):
+                if match[0] in seen:
+                    return dict(line, t=match[0])
+                seen.add(match[0])
+                break
+    return None
+
+
+def my_score(grab=False):
+    """我方. The digit-only read sees no text in a lone 0, so fall back to the whole label in the game language."""
+    value = game.read_num(ME_BOX, grab=grab)
+    for scale in (1, 2):
+        if value is not None:
+            break
+        for line in look.zoom(SCORE_STRIP, scale, game.SHOT):
+            match = re.fullmatch(r"\D{0,2}我方[:：]\D{0,2}(\d[\d,，]*)", text([line]))
+            if match:
+                value = int(re.sub(r"\D", "", match[1]))
+    return value
 
 
 def hand_size(lines):
@@ -141,7 +180,7 @@ def hand(st, ls):
             st[target] = int(status[key])
     if st["plays"] < 1:
         raise SystemExit("无出牌次数")
-    me = num((1576, 137, 1656, 177))
+    me = my_score()
     r, n = rnd.split("/")
     box = (1803, 137, 1900, 177)
     opp = num(box)
@@ -152,7 +191,7 @@ def hand(st, ls):
         st.update(verified_round=rnd, verified_target=opp)
         log("目标已核对", rnd, opp)
     if me is None or me != st.get("pred", 0):
-        check_me = game.read_num((1576, 137, 1656, 177), grab=True)
+        check_me = my_score(grab=True)
         if me is None or check_me != me:
             raise SystemExit("我方分数未确认")
     if me >= opp:
@@ -206,7 +245,8 @@ def displayed_price(lines, x, y):
         merged = label.endswith("购买")
         if abs(line["cx"] - (x if merged else x - 22)) > (20 if merged else 14):
             continue
-        match = re.fullmatch(r"值?([1-9]|1[0-8])(?:[|丨]购买)?", label)
+        # The Traditional OCR reads the coin icon as punctuation: "」,3丨购买". Digits before the price never pass.
+        match = re.fullmatch(r"\D{0,4}([1-9]|1[0-8])[|丨]购买" if merged else r"值?([1-9]|1[0-8])", label)
         if match:
             digits.append(int(match[1]))
     return digits[0] if len(digits) == 1 else None
@@ -326,6 +366,10 @@ def run():
         check()
         ls = look.look()[0]
         t = text(ls)
+        if ("出牌" in t or "弃牌" in t) and not re.search(r"回合\d+/\d+", t):
+            # The Traditional OCR often misses the small round label on a full frame: read that corner by itself.
+            ls += filter(None, [round_label()])
+            t = text(ls)
         if "购买铁币" in t or "补充" in t or "行程不足" in t:
             b = next((l for l in ls if l["t"].strip() == "取消"), None)
             if b:

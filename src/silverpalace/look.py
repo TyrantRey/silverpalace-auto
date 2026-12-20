@@ -26,7 +26,8 @@ LANGUAGES = {"zh-Hans-CN": "简体中文", "zh-Hant-TW": "繁體中文"}  # game
 LANG = "zh-Hans-CN"
 SETTING = DATA / "language.txt"  # the game language chosen in the window; missing = LANG
 # Traditional characters that Windows' own mapping (LCMapStringEx) leaves alone or maps to a rare form.
-EXTRA = str.maketrans("後燻薰乾麼麽於徵嚐鑑蹟夥慾鍾麪盃菸", "后熏熏干么么于征尝鉴迹伙欲钟面杯烟")
+# The last one is an OCR misreading: the zh-Hant engine reads 競 (in 開始競秘, 競秘獎勵) as 兢.
+EXTRA = str.maketrans("後燻薰乾麼麽於徵嚐鑑蹟夥慾鍾麪盃菸兢", "后熏熏干么么于征尝鉴迹伙欲钟面杯烟竞")
 
 
 def language():
@@ -153,6 +154,25 @@ def look(region=None):
             continue  # account id corner: never read or log it
         lines.append(dict(t=simplify(clean(l["t"])), cx=int(cx), cy=int(cy)))
     return lines, box
+
+
+def zoom(region, scale=2, shot=None):
+    """Lines of one region of a saved frame (the one look() saved last), enlarged, without a new capture.
+    The Traditional Chinese OCR skips some small labels on a full frame that it reads in a crop."""
+    from PIL import Image
+
+    x0, y0, x1, y1 = region
+    path = SHOT.replace(".png", "_zoom.png")
+    with Image.open(shot or SHOT) as frame:
+        im = frame.crop(region)
+        im.resize((im.width * scale, im.height * scale)).save(path)
+    lines = []
+    for l in ocr(path):
+        ws = l["w"]
+        cx = x0 + (min(w["x"] for w in ws) + max(w["x"] + w["w"] for w in ws)) / 2 / scale
+        cy = y0 + (min(w["y"] for w in ws) + max(w["y"] + w["h"] for w in ws)) / 2 / scale
+        lines.append(dict(t=simplify(clean(l["t"])), cx=int(cx), cy=int(cy)))
+    return lines
 
 
 if __name__ == "__main__":

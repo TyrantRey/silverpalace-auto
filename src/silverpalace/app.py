@@ -25,6 +25,37 @@ from .artwork import banner
 from .paths import DATA, RESOURCES, command
 
 CARD_LOG, COFFEE_LOG = DATA / "auto.log", DATA / "coffee.log"
+UI_SETTING = DATA / "ui_language.txt"  # "zh-Hant": the window shows Traditional Chinese; anything else: Simplified
+# Windows maps character by character; these are the characters and words it gets wrong for our text.
+TC_CHARS = str.maketrans("游后里并余閑臺么", "遊後裡並餘閒台麼")
+TC_WORDS = {"復制": "複製", "反復": "反覆", "復讀": "複讀", "特征": "特徵", "標簽": "標籤", "制作": "製作"}
+
+
+def traditional(s):
+    """Simplified Chinese -> Traditional, for display only. Logs and all text matching stay Simplified."""
+    if not s or s.isascii():
+        return s
+    out = ctypes.create_unicode_buffer(len(s) + 1)
+    n = ctypes.windll.kernel32.LCMapStringEx("zh-CN", 0x04000000, s, len(s), out, len(s) + 1, None, None, 0)
+    s = (out.value if n else s).translate(TC_CHARS)
+    for a, b in TC_WORDS.items():
+        s = s.replace(a, b)
+    return s
+
+
+def ui_traditional():
+    try:
+        return UI_SETTING.read_text(encoding="utf-8").strip() == "zh-Hant"
+    except OSError:
+        return False
+
+
+TC = ui_traditional()
+
+
+def T(s):
+    """Text as the window shows it."""
+    return traditional(s) if TC else s
 
 
 def run_elevated(mode="", *extra):
@@ -47,8 +78,10 @@ def elevate():
     if not run_elevated():
         ctypes.windll.user32.MessageBoxW(
             None,
-            "需要管理员权限才能使用。\n\n游戏以管理员身份运行，脚本也必须是管理员，点击和按键才能送到游戏里。\n"
-            "请重新打开本程序，弹出「是否允许此应用更改设备」时点「是」。",
+            T(
+                "需要管理员权限才能使用。\n\n游戏以管理员身份运行，脚本也必须是管理员，点击和按键才能送到游戏里。\n"
+                "请重新打开本程序，弹出「是否允许此应用更改设备」时点「是」。"
+            ),
             "SilverPalace 自动助手",
             0x30,
         )
@@ -72,7 +105,15 @@ def font(size, bold=False, family=FONT):
 
 
 def label(parent, txt, size=14, color=TEXT, bold=False, **kw):
-    return tk.Label(parent, text=txt, font=font(size, bold), fg=color, bg=parent["bg"], bd=0, **kw)
+    w = tk.Label(parent, text=T(txt), font=font(size, bold), fg=color, bg=parent["bg"], bd=0, **kw)
+    w.src = txt  # Simplified source, so the text can be shown again after the language switch
+    return w
+
+
+def say(w, txt, **kw):
+    """Change the text of a label made by label()."""
+    w.src = txt
+    w.config(text=T(txt), **kw)
 
 
 def find_game(u):
@@ -193,7 +234,7 @@ class Button(tk.Canvas):
             for y in (1, h - 21):
                 self.create_oval(x, y, x + 20, y + 20, fill=bg, outline="")
         self.create_rectangle(0, 11, w, h - 11, fill=bg, outline="")
-        self.create_text(w / 2, h / 2, text=self.title, font=font(15, self.primary), fill=fg)
+        self.create_text(w / 2, h / 2, text=T(self.title), font=font(15, self.primary), fill=fg)
 
 
 class ModeCard(tk.Canvas):
@@ -264,12 +305,12 @@ class ModeCard(tk.Canvas):
         self.create_text(
             18,
             h / 2 - 11,
-            text=self.title,
+            text=T(self.title),
             anchor="w",
             fill=MUTED if dim else (GOLD if on else TEXT),
             font=font(18, True),
         )
-        self.create_text(18, h / 2 + 14, text=self.sub, anchor="w", fill=MUTED, font=font(12))
+        self.create_text(18, h / 2 + 14, text=T(self.sub), anchor="w", fill=MUTED, font=font(12))
         cx, cy = w - 24, h / 2
         if on:
             self.create_oval(cx - 11, cy - 11, cx + 11, cy + 11, fill=GOLD, outline="")
@@ -310,23 +351,23 @@ class Hero(tk.Canvas):
         self.create_text(
             20,
             65,
-            text="咖啡工坊" if coffee else "红藤秘弈",
+            text=T("咖啡工坊" if coffee else "红藤秘弈"),
             anchor="w",
             fill=TEXT,
             font=font(30, True),
         )
-        self.create_text(22, 98, text=caption, anchor="w", fill="#e3ded0", font=font(14))
+        self.create_text(22, 98, text=T(caption), anchor="w", fill="#e3ded0", font=font(14))
         c = GREEN if running else GOLD
         self.create_oval(23, 123, 31, 131, fill=c, outline="")
         self.create_text(
             40,
             127,
-            text="正在运行" if running else "待启动",
+            text=T("正在运行" if running else "待启动"),
             anchor="w",
             fill=c,
             font=font(13, True),
         )
-        self.create_text(113, 127, text=mode, anchor="w", fill="#cfdbd5", font=font(13))
+        self.create_text(113, 127, text=T(mode), anchor="w", fill="#cfdbd5", font=font(13))
 
     def refresh(self, *info):
         if info != self.info:
@@ -428,6 +469,11 @@ class App(tk.Tk):
         self.diag = label(bar, "环境检查  ›", 14, GOLD, True, cursor="hand2")
         self.diag.pack(side="right")
         self.diag.bind("<Button-1>", self.inspect)
+        # names the language a click switches to, each in its own script: never converted
+        self.ui_btn = tk.Label(bar, font=font(14), fg=MUTED, bg=BG, bd=0, cursor="hand2")
+        self.ui_btn.config(text="简体界面" if TC else "繁體介面")
+        self.ui_btn.pack(side="right", padx=(0, 18))
+        self.ui_btn.bind("<Button-1>", self.switch_ui)
         nav = row(pad=23, top=15)
         self.tabs = {}
         for k, n in [("card", "竞秘"), ("coffee", "咖啡工坊")]:
@@ -470,7 +516,9 @@ class App(tk.Tk):
             command=lambda: look.set_language("zh-Hant-TW" if self.traditional.get() else "zh-Hans-CN"),
         )
         for c in [self.reward, self.lang_box, *self.controls]:
+            c.src = c["text"]
             c.config(
+                text=T(c.src),
                 bg=BG,
                 selectcolor=CARD,
                 fg=TEXT,
@@ -589,8 +637,31 @@ class App(tk.Tk):
             self.modes.pack(fill="x", pady=(10, 0), after=self.settings)
         self.refresh()
 
+    def switch_ui(self, event=None):
+        """Show the window in the other script, at once. Only display changes: log files stay Simplified."""
+        global TC
+        TC = not TC
+        try:
+            UI_SETTING.write_text("zh-Hant" if TC else "zh-Hans", encoding="utf-8")
+        except OSError:
+            pass
+        self.ui_btn.config(text="简体界面" if TC else "繁體介面")
+
+        def walk(w):
+            if hasattr(w, "src"):
+                w.config(text=T(w.src))
+            elif isinstance(w, (Button, ModeCard)):
+                w.paint()
+            for c in w.winfo_children():
+                walk(c)
+
+        walk(self)
+        self.hero.draw()
+        self.log_key = None
+        self.refresh()
+
     def toast(self, msg):
-        self.toast_label.config(text=msg)
+        say(self.toast_label, msg)
         self.toast_label.place(relx=0.5, rely=0.91, anchor="s")
         self.after(3500, self.toast_label.place_forget)
 
@@ -602,7 +673,7 @@ class App(tk.Tk):
         info += "\n点击助手    " + ("已连接" if self.link else "开始竞秘时请求管理员权限")
         info += "\n运行目录    " + ("可写" if self.valid else "请解压到可写目录")
         info += "\n\n请打开中文版游戏，推荐窗口或无边框模式。\n竞秘请进入角色、选关或对局页面。咖啡请先打开对应营业页。\n\n运行时请勿移动鼠标或最小化游戏。咖啡需要保持前台。按 F8 停止。\n竞秘默认自动领奖，每次需 5 行程，不购买补充。日常营业会消耗空闲行程领取奖励。\n日常·速刷每次领奖消耗 20 行程，峰值营业按当前选择自动领奖，行程消耗以游戏显示为准。\n两种循环模式均在行程不足时停止，不自动补充。"
-        messagebox.showinfo("环境检查与操作说明", info, parent=self)
+        messagebox.showinfo(T("环境检查与操作说明"), T(info), parent=self)
 
     def lines(self):
         return tail(CARD_LOG if self.page == "card" else COFFEE_LOG)
@@ -838,10 +909,7 @@ class App(tk.Tk):
         coffee = coffee_running() or self.pending > time.monotonic()
         running = active if card else coffee
         ready, desc = game_status()
-        self.status.config(
-            text=desc + ("   ·   助手在线" if self.link else ""),
-            fg=GREEN if ready else GOLD,
-        )
+        say(self.status, desc + ("   ·   助手在线" if self.link else ""), fg=GREEN if ready else GOLD)
         if card:
             start_title = "开始竞秘"
             mode = "自动领奖" if self.rewards.get() else "跳过领奖"
@@ -849,20 +917,18 @@ class App(tk.Tk):
         else:
             mode, _, caption = COFFEE_MODES[self.mode.get()]
             start_title = ("开始" if self.mode.get() == "daily" else "开始循环 · ") + mode
-            self.coffee_hint.config(
-                text=(
-                    "领奖消耗空闲行程，跳过已通关关卡"
-                    if self.mode.get() == "daily"
-                    else "循环领奖，行程不足时停止，不自动补充"
-                )
+            say(
+                self.coffee_hint,
+                "领奖消耗空闲行程，跳过已通关关卡"
+                if self.mode.get() == "daily"
+                else "循环领奖，行程不足时停止，不自动补充",
             )
         self.hero.refresh(not card, running, caption, mode)
-        self.foot.config(
-            text=(
-                "只读预览  ·  不会操作游戏"
-                if self.demo
-                else ("运行时请勿移动鼠标或最小化游戏" if ready else "请打开中文版游戏，客户区设为 1920 × 1080")
-            )
+        say(
+            self.foot,
+            "只读预览  ·  不会操作游戏"
+            if self.demo
+            else ("运行时请勿移动鼠标或最小化游戏" if ready else "请打开中文版游戏，客户区设为 1920 × 1080"),
         )
         for c in [self.reward, self.lang_box, *self.controls]:
             c.config(state="disabled" if running or self.busy else "normal")
@@ -911,23 +977,23 @@ class App(tk.Tk):
             ]
             data.append(("累计领奖", total if total is not None else sum("已领取" in l for l in events)))
         for (t, n), (title, value) in zip(self.boxes, data):
-            t.config(text=title)
+            say(t, title)
             n.config(text=str(value) if events else "—")
         at_end = not self.log.winfo_ismapped() or self.log.yview()[1] > 0.98 or not lines
         self.log.config(state="normal")
         self.log.delete("1.0", "end")
         if not lines:
-            self.log.insert("end", "\n   等待首次运行\n\n", "time")
+            self.log.insert("end", T("\n   等待首次运行\n\n"), "time")
             self.log.insert(
                 "end",
-                ("   出牌、商店和回合结果会显示在这里。" if card else "   配料、火候和打发进度会显示在这里。"),
+                T("   出牌、商店和回合结果会显示在这里。" if card else "   配料、火候和打发进度会显示在这里。"),
                 "time",
             )
         for ln in lines[-80:]:
             tm, tag, body, col = pretty(ln)
             self.log.insert("end", tm + "   ", "time")
-            self.log.insert("end", tag + "   ", col)
-            self.log.insert("end", body + "\n")
+            self.log.insert("end", T(tag) + "   ", col)
+            self.log.insert("end", T(body) + "\n")
         self.log.config(state="disabled")
         if at_end:
             self.log.see("end")

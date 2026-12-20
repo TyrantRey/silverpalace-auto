@@ -152,6 +152,15 @@ def price(btn):
     gray = ImageOps.autocontrast(roi.convert("L"))
     gray.resize((gray.width * 5, gray.height * 5), Image.Resampling.LANCZOS).save(path)
     lines = look.ocr(path, "en-US")
+    if not lines:  # a lone digit is often not seen as text at all: black on white beside a word, as in money()
+        from PIL import ImageDraw, ImageFont
+
+        dark = gray.point(lambda v: 0 if v > 120 else 255).resize((gray.width * 4, gray.height * 4), Image.LANCZOS)
+        cv = Image.new("L", (700, 200), 255)
+        cv.paste(dark, (320, (200 - dark.height) // 2))
+        ImageDraw.Draw(cv).text((20, 60), "Gold", fill=0, font=ImageFont.truetype("arial.ttf", 56))
+        cv.save(path)
+        lines = [l for l in look.ocr(path, "en-US") if l["t"].strip() != "Gold"]
     if len(lines) == 1:
         price_text = lines[0]["t"].strip()
         if re.fullmatch(r"[1-9]|1[0-8]", price_text):

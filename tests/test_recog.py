@@ -51,6 +51,40 @@ class RecognitionChecks(unittest.TestCase):
         cards[-1]["rank_conf"] = 0.79
         self.assertFalse(pilot.confident(cards, 10))
 
+    def test_round_label_needs_two_crops_to_agree(self):
+        from unittest.mock import patch
+
+        def reads(*texts):
+            return [[dict(t=t, cx=1686, cy=88)] if t else [] for t in texts]
+
+        for crops, want in [
+            (reads("回合 / 10", "一回合 9 / 10", "", "回合 9 / 10"), "回合9/10"),  # dropped digit, junk, nothing
+            (reads("回合 1 / 10", "回合 10 / 10", "", "", "", ""), None),  # two crops, two answers
+            (reads("回合 9 / 10", "", "", "", "", ""), None),  # one read alone is not enough
+            (reads("回合 11 / 10", "回合 11 / 10", "", "", "", ""), None),
+        ]:
+            with patch.object(pilot.look, "zoom", side_effect=crops):
+                got = pilot.round_label()
+            self.assertEqual(got and got["t"], want)
+
+    def test_own_score_falls_back_to_the_label(self):
+        from unittest.mock import patch
+
+        strip = [dict(t="一我方 : · 0", cx=1570, cy=155), dict(t="对方 : 6000", cx=1800, cy=155)]
+        with (
+            patch.object(pilot.game, "read_num", return_value=None),
+            patch.object(pilot.look, "zoom", return_value=strip),
+        ):
+            self.assertEqual(pilot.my_score(), 0)
+        with patch.object(pilot.game, "read_num", return_value=140), patch.object(pilot.look, "zoom") as zoom:
+            self.assertEqual(pilot.my_score(), 140)
+            zoom.assert_not_called()
+        with (
+            patch.object(pilot.game, "read_num", return_value=None),
+            patch.object(pilot.look, "zoom", return_value=strip[1:]),
+        ):
+            self.assertIsNone(pilot.my_score())
+
     def test_shop_price_positions(self):
         lines = [dict(t="7", cx=835, cy=477), dict(t="5", cx=1375, cy=475)]
         self.assertEqual(pilot.displayed_price(lines, 1397, 476), 5)
@@ -59,9 +93,14 @@ class RecognitionChecks(unittest.TestCase):
         self.assertIsNone(pilot.displayed_price(lines * 2, 857, 476))
 
     def test_merged_price_button(self):
-        for label in ("5|购买", "值5|购买", "5丨购买"):
+        for label in (
+            "5|购买",
+            "值5|购买",
+            "5丨购买",
+            "」,5丨购买",
+        ):  # the last: Traditional OCR's reading of the coin icon
             self.assertEqual(pilot.displayed_price([dict(t=label, cx=1400, cy=476)], 1397, 476), 5)
-        for label in ("购买", "31购买", "15元", "5|更换"):
+        for label in ("购买", "31购买", "15元", "5|更换", "1,5丨购买", "25丨购买"):
             self.assertIsNone(pilot.displayed_price([dict(t=label, cx=1400, cy=476)], 1397, 476))
 
 

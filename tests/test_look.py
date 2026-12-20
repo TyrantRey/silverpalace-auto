@@ -50,7 +50,7 @@ class OcrTests(unittest.TestCase):
 
     def test_digits_fall_back_to_the_game_language(self):
         lines, asked = self.ask(["NOLANG en-US\n", '[{"t":"12","w":[]}]\n'], "en-US")
-        self.assertEqual((lines[0]["t"], asked), ("12", ["en-US", look.LANG]))
+        self.assertEqual((lines[0]["t"], asked), ("12", ["en-US", look.language()]))  # whatever this PC has chosen
 
     def test_one_restart_then_error(self):
         lines, _ = self.ask(["ERR busy\n", "[]\n"])
@@ -82,6 +82,9 @@ class LanguageTests(unittest.TestCase):
         for name in [*market.WEIGHTS, *market.LAGER]:
             self.assertEqual(look.simplify(name), name)
 
+    def test_misread_start_button(self):
+        self.assertEqual(look.simplify("開始兢秘"), "开始竞秘")
+
     def test_simplified_and_ascii_unchanged(self):
         for text in ("开始竞秘", "5|购买", "Alt", ""):
             self.assertEqual(look.simplify(text), text)
@@ -106,3 +109,21 @@ class LanguageTests(unittest.TestCase):
             patch.object(look, "ocr", return_value=[{"t": "開 始 競 秘", "w": [word]}]),
         ):
             self.assertEqual(look.look()[0], [dict(t="开始竞秘", cx=1665, cy=985)])
+
+    def test_zoom_reads_a_region_of_the_last_frame(self):
+        import tempfile
+        from pathlib import Path
+
+        from PIL import Image
+
+        word = {"t": "回合", "x": 40, "y": 30, "w": 200, "h": 50}  # in the doubled crop
+        with tempfile.TemporaryDirectory() as d:
+            shot = str(Path(d) / "shot.png")
+            Image.new("RGB", (1920, 1080)).save(shot)
+            with (
+                patch.object(look, "SHOT", shot),
+                patch.object(look, "ocr", return_value=[{"t": "回 合 2 / 10", "w": [word]}]) as ocr,
+            ):
+                self.assertEqual(look.zoom((1620, 60, 1760, 130)), [dict(t="回合 2 / 10", cx=1690, cy=87)])
+            with Image.open(ocr.call_args[0][0]) as crop:
+                self.assertEqual(crop.size, (280, 140))
