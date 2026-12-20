@@ -15,7 +15,7 @@ home = Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "SilverPalace"
 
 
 def box(text, flags=0x40):
-    ctypes.windll.user32.MessageBoxW(None, text, "SilverPalace 自动助手", flags)
+    ctypes.windll.user32.MessageBoxW(None, text, "SilverPalace 自動助手", flags)
 
 
 def main():
@@ -35,7 +35,7 @@ def main():
                 tmp.rename(base)
         subprocess.Popen([str(exe)] + sys.argv[1:], cwd=str(exe.parent))
     except Exception as e:
-        box(f"启动失败：{e}\n\n请检查 {base} 的写入权限。", 0x10)
+        box(f"啟動失敗：{e}\n\n請檢查 {base} 的寫入權限。", 0x10)
 
 
 if __name__ == "__main__":

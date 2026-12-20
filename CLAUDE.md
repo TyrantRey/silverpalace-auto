@@ -4,12 +4,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-A Windows-only automation helper for the game SilverPalace (白银之城). One Tk window drives two independent bots:
+A Windows-only automation helper for the game SilverPalace (白銀之城). One Tk window drives two independent bots:
 
-- **竞秘 · 红藤秘弈** (a poker-like roguelike card mode): `campaign.py` → `pilot.py`
+- **競秘 · 紅藤秘弈** (a poker-like roguelike card mode): `campaign.py` → `pilot.py`
 - **咖啡工坊** (coffee minigame): `coffee.py`
 
-User-facing text, log lines, and docs are Simplified Chinese; code comments are English.
+User-facing text, log lines, error messages and docs are Traditional Chinese (Taiwan wording: 視窗, 滑鼠, 解析度); code comments are English. Game text the bot matches is the exception: it stays Simplified (see `look.py` below).
 
 ## Layout
 
@@ -75,7 +75,7 @@ capture.grab ──► look.look (OCR lines with client-px centres) ──► ca
 ```
 
 - `capture.py` — finds the window, enforces a **1920×1080 client area** (`SIZE`), prefers the clicker's background frame and falls back to a screen grab. Errors prefixed `SIZE_ERR` make `campaign` stop instead of retry.
-- `look.py` — text via the OCR built into Windows, through one persistent PowerShell process (`ocr_server.ps1`), restarted once on failure. Returns `dict(t, cx, cy)` lines. Drops anything in the UID corner. The game language (`zh-Hans-CN` or `zh-Hant-TW`) is the UI checkbox, stored in `DATA/language.txt` and read by `look.language()`. `look.look` passes every line through `look.simplify` (Windows `LCMapStringEx` plus the small `EXTRA` table), so **all text matching everywhere else is written in Simplified only** — never add Traditional literals to `campaign`/`pilot`/`market`; if a Traditional character comes through unconverted, add it to `EXTRA`. Needs the matching OCR language installed; without it raises `SystemExit` prefixed `LANG_ERR`, which `campaign` treats as a stop. Number crops ask for `en-US` and fall back to the game language.
+- `look.py` — text via the OCR built into Windows, through one persistent PowerShell process (`ocr_server.ps1`), restarted once on failure. Returns `dict(t, cx, cy)` lines. Drops anything in the UID corner. The game language (`zh-Hans-CN` or `zh-Hant-TW`) is the UI checkbox, stored in `DATA/language.txt` and read by `look.language()`. `look.look` passes every line through `look.simplify` (Windows `LCMapStringEx` plus the small `EXTRA` table), so **all text matching everywhere else is written in Simplified only** — never add Traditional literals for game text (page words, button names, knower and hand names, the `牌型`/`分数` dict keys) to `campaign`/`pilot`/`market`/`advise`/`score`; if a Traditional character comes through unconverted, add it to `EXTRA`. The bot's own words in `log(...)` and `SystemExit(...)` are Traditional, so a log line mixes both; `app.traditional` converts every line before the window parses and shows it (which also covers logs written by older versions). Needs the matching OCR language installed; without it raises `SystemExit` prefixed `LANG_ERR`, which `campaign` treats as a stop. Number crops ask for `en-US` and fall back to the game language.
 - `campaign.py` — a page state machine: each loop OCRs the screen, matches a known menu page by its text, clicks, and `continue`s; anything unrecognised falls through to `pilot.run()`. Owns the retry/stop policy (5 losses in a row, 6 errors, 90 s without a click, 45 s log-silence watchdog that dumps `hang_trace.txt` and interrupts the main thread via `KeyboardInterrupt`).
 - `pilot.py` — in-match loop: hand, shop, round banner, win page. Returns to `campaign` when it sees a settlement page.
 - `recog.py` — hand layout from brightness, rank by template match against `templates/<RANK>_<n>.png` (40×36 glyphs), suit by HSV hue. Cards are strings like `AM`, `TS` (suits M 月牙, R 蔷薇, S 雪花, F 羽毛; `T` = 10).
@@ -107,8 +107,8 @@ These are deliberate design rules, mostly encoded as early `raise SystemExit(...
 - **Never log or save the account UID**: `log()` masks it, `look.look` skips the corner, saved frames black it out.
 - `SystemExit` is the bot's ordinary control-flow error: `campaign._main` catches it and classifies the message (mouse/focus → transient wait; size/template/OCR language → stop; else retry up to 6). Message text is matched by substring, so changing a message can change behaviour.
 - Read images with `np.fromfile` + `cv2.imdecode` and write with `recog.imwrite` — `cv2.imread`/`imwrite` fail silently on non-ASCII paths (e.g. a folder named 桌面).
-- Console output must survive non-UTF-8 code pages (Traditional Chinese Windows, cp950): keep the `try/except` around `print` in the loggers.
-- After editing bot code, the running bot must be restarted (UI「重启」); nothing hot-reloads.
+- Console output must survive non-UTF-8 code pages (Traditional Chinese Windows, cp950, cannot print the Simplified game text in a log line): keep the `try/except` around `print` in the loggers.
+- After editing bot code, the running bot must be restarted (UI「重啟」); nothing hot-reloads.
 
 ## Releasing
 

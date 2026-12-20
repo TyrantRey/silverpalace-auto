@@ -1,7 +1,7 @@
-"""SilverPalace 自动助手 — one window for both activities.
+"""SilverPalace 自動助手 — one window for both activities.
 
-竞秘 · 红藤秘弈 : runs campaign.py (auto progression through difficulties and characters)
-咖啡工坊         : runs coffee.py elevated (日常营业, 日常·速刷 or 峰值营业)
+競秘 · 紅藤秘弈 : runs campaign.py (auto progression through difficulties and characters)
+咖啡工坊         : runs coffee.py elevated (日常營業, 日常·速刷 or 峰值營業)
 Each part is its own process, started as `python -m silverpalace <mode>` (or `SilverPalace.exe <mode>`).
 """
 
@@ -25,14 +25,15 @@ from .artwork import banner
 from .paths import DATA, RESOURCES, command
 
 CARD_LOG, COFFEE_LOG = DATA / "auto.log", DATA / "coffee.log"
-UI_SETTING = DATA / "ui_language.txt"  # "zh-Hant": the window shows Traditional Chinese; anything else: Simplified
+# The window is Traditional Chinese and its own text is written that way. Log lines and error messages still carry
+# game text in Simplified (the form all matching uses), so everything shown goes through T().
 # Windows maps character by character; these are the characters and words it gets wrong for our text.
 TC_CHARS = str.maketrans("游后里并余閑臺么", "遊後裡並餘閒台麼")
 TC_WORDS = {"復制": "複製", "反復": "反覆", "復讀": "複讀", "特征": "特徵", "標簽": "標籤", "制作": "製作"}
 
 
 def traditional(s):
-    """Simplified Chinese -> Traditional, for display only. Logs and all text matching stay Simplified."""
+    """Simplified Chinese -> Traditional, for display only. Traditional text comes back unchanged."""
     if not s or s.isascii():
         return s
     out = ctypes.create_unicode_buffer(len(s) + 1)
@@ -43,19 +44,7 @@ def traditional(s):
     return s
 
 
-def ui_traditional():
-    try:
-        return UI_SETTING.read_text(encoding="utf-8").strip() == "zh-Hant"
-    except OSError:
-        return False
-
-
-TC = ui_traditional()
-
-
-def T(s):
-    """Text as the window shows it."""
-    return traditional(s) if TC else s
+T = traditional  # text as the window shows it
 
 
 def run_elevated(mode="", *extra):
@@ -70,7 +59,7 @@ def elevate():
     Ask once when the window opens; without it the helper does not open. Returns True if this process may go on."""
     if ctypes.windll.shell32.IsUserAnAdmin():
         return True
-    h = ctypes.windll.user32.FindWindowW(None, "SilverPalace 自动助手")
+    h = ctypes.windll.user32.FindWindowW(None, "SilverPalace 自動助手")
     if h:  # already open (as administrator): just bring it forward
         ctypes.windll.user32.ShowWindow(h, 9)
         ctypes.windll.user32.SetForegroundWindow(h)
@@ -79,10 +68,10 @@ def elevate():
         ctypes.windll.user32.MessageBoxW(
             None,
             T(
-                "需要管理员权限才能使用。\n\n游戏以管理员身份运行，脚本也必须是管理员，点击和按键才能送到游戏里。\n"
-                "请重新打开本程序，弹出「是否允许此应用更改设备」时点「是」。"
+                "需要管理員權限才能使用。\n\n遊戲以管理員身份執行，腳本也必須是管理員，點擊和按鍵才能送到遊戲裡。\n"
+                "請重新開啟本程式，彈出「您是否要允許此 App 變更您的裝置」時點「是」。"
             ),
-            "SilverPalace 自动助手",
+            "SilverPalace 自動助手",
             0x30,
         )
     return False
@@ -106,13 +95,11 @@ def font(size, bold=False, family=FONT):
 
 def label(parent, txt, size=14, color=TEXT, bold=False, **kw):
     w = tk.Label(parent, text=T(txt), font=font(size, bold), fg=color, bg=parent["bg"], bd=0, **kw)
-    w.src = txt  # Simplified source, so the text can be shown again after the language switch
     return w
 
 
 def say(w, txt, **kw):
     """Change the text of a label made by label()."""
-    w.src = txt
     w.config(text=T(txt), **kw)
 
 
@@ -135,9 +122,9 @@ def game_status():
     u = ctypes.windll.user32
     h = find_game(u)
     if not h:
-        return False, "未检测到游戏"
+        return False, "未偵測到遊戲"
     if u.IsIconic(h):
-        return False, "请还原游戏窗口"
+        return False, "請還原遊戲視窗"
     r = wintypes.RECT()
     u.GetClientRect(h, ctypes.byref(r))
     return (r.right, r.bottom) == (1920, 1080), f"{r.right} × {r.bottom}"
@@ -351,7 +338,7 @@ class Hero(tk.Canvas):
         self.create_text(
             20,
             65,
-            text=T("咖啡工坊" if coffee else "红藤秘弈"),
+            text=T("咖啡工坊" if coffee else "紅藤秘弈"),
             anchor="w",
             fill=TEXT,
             font=font(30, True),
@@ -362,7 +349,7 @@ class Hero(tk.Canvas):
         self.create_text(
             40,
             127,
-            text=T("正在运行" if running else "待启动"),
+            text=T("正在執行" if running else "待啟動"),
             anchor="w",
             fill=c,
             font=font(13, True),
@@ -377,41 +364,42 @@ class Hero(tk.Canvas):
 
 def pretty(line):
     line = re.sub(r"(?i)UID\s*[:：]?\s*\d+", "UID:****", line)  # old logs may still hold it
+    line = traditional(line)  # game text in a line, and lines written by older versions, are Simplified
     stamp = line[:8] if re.match(r"\d\d:\d\d:\d\d ", line) else ""
     body = line[9:] if stamp else line
     m = re.match(
-        r"(\d+/\d+) (\d+) / (\d+) 出弃 (\d+) (\d+) .*? (\S+) (\d+) (play|discard) (\[.*?\])",
+        r"(\d+/\d+) (\d+) / (\d+) 出棄 (\d+) (\d+) .*? (\S+) (\d+) (play|discard) (\[.*?\])",
         body,
     )
     if m:
-        action = "出牌" if m[8] == "play" else "弃牌"
+        action = "出牌" if m[8] == "play" else "棄牌"
         return (
             stamp,
             action,
-            f"{m[1]}  ·  {m[6]}  预计 {int(m[7]):,} 分    牌位 {m[9]}",
+            f"{m[1]}  ·  {m[6]}  預計 {int(m[7]):,} 分    牌位 {m[9]}",
             GOLD,
         )
     if body.startswith("商店 "):
-        return stamp, "商店", "剩余线索  " + body.split()[1], "#8fbfe2"
-    if body.startswith("买入 "):
+        return stamp, "商店", "剩餘線索  " + body.split()[1], "#8fbfe2"
+    if body.startswith("買入 "):
         s = body.split()
         if len(s) > 3:
-            return stamp, "买入", f"{s[1]}  ·  花费 {s[2]}   剩余 {s[3]}", GOLD
+            return stamp, "買入", f"{s[1]}  ·  花費 {s[2]}   剩餘 {s[3]}", GOLD
     for pat, name, c in [
-        ("STOP|异常|失败|出错|停止|没有启动", "提示", RED),
-        ("^胜利|通关|已领取|满星", "完成", GREEN),
-        ("选择|下一步|火候|打发", "制作", GOLD),
+        ("STOP|異常|失敗|出錯|停止|沒有啟動", "提示", RED),
+        ("^勝利|通關|已領取|滿星", "完成", GREEN),
+        ("選擇|下一步|火候|打發", "製作", GOLD),
     ]:
         if re.search(pat, body):
             return stamp, name, body[:130], c
-    return stamp, "记录", body[:130], MUTED
+    return stamp, "記錄", body[:130], MUTED
 
 
-# 名称、卡片摘要、顶部操作说明
+# 名稱、卡片摘要、頂部操作說明
 COFFEE_MODES = {
-    "daily": ("日常营业", "未通关关卡", "逐关挑战未通关关卡，自动领取奖励"),
-    "fast": ("日常·速刷", "20 行程 / 次", "理论与实践 · 做完 5 杯退出，领奖后重开"),
-    "peak": ("峰值营业", "每局做满", "按当前选择自动领奖并重开，消耗以游戏显示为准"),
+    "daily": ("日常營業", "未通關關卡", "逐關挑戰未通關關卡，自動領取獎勵"),
+    "fast": ("日常·速刷", "20 行程 / 次", "理論與實踐 · 做完 5 杯退出，領獎後重開"),
+    "peak": ("峰值營業", "每局做滿", "按當前選擇自動領獎並重開，消耗以遊戲顯示為準"),
 }
 
 
@@ -420,7 +408,7 @@ class App(tk.Tk):
 
     def __init__(self):
         super().__init__()
-        self.title("SilverPalace 自动助手")
+        self.title("SilverPalace 自動助手")
         self.configure(bg=BG)
         self.proc = None
         self.page = "card"
@@ -466,17 +454,12 @@ class App(tk.Tk):
         mark.create_polygon(15, 1, 29, 18, 15, 35, 1, 18, fill="", outline=GOLD, width=1)
         mark.create_polygon(15, 5, 18, 15, 26, 18, 18, 21, 15, 31, 12, 21, 4, 18, 12, 15, fill=GOLD)
         tk.Label(bar, text="SilverPalace", bg=BG, fg=TEXT, font=font(23, True, "Georgia")).pack(side="left", padx=9)
-        self.diag = label(bar, "环境检查  ›", 14, GOLD, True, cursor="hand2")
+        self.diag = label(bar, "環境檢查  ›", 14, GOLD, True, cursor="hand2")
         self.diag.pack(side="right")
         self.diag.bind("<Button-1>", self.inspect)
-        # names the language a click switches to, each in its own script: never converted
-        self.ui_btn = tk.Label(bar, font=font(14), fg=MUTED, bg=BG, bd=0, cursor="hand2")
-        self.ui_btn.config(text="简体界面" if TC else "繁體介面")
-        self.ui_btn.pack(side="right", padx=(0, 18))
-        self.ui_btn.bind("<Button-1>", self.switch_ui)
         nav = row(pad=23, top=15)
         self.tabs = {}
-        for k, n in [("card", "竞秘"), ("coffee", "咖啡工坊")]:
+        for k, n in [("card", "競秘"), ("coffee", "咖啡工坊")]:
             f = tk.Frame(nav, bg=BG)
             f.pack(side="left", padx=(0, 26))
             t = label(f, n, 16, TEXT, True, cursor="hand2")
@@ -504,21 +487,19 @@ class App(tk.Tk):
         self.controls = []
         self.reward = tk.Checkbutton(
             self.settings,
-            text="自动领奖（5 行程，不购买补充）",
+            text="自動領獎（5 行程，不購買補充）",
             variable=self.rewards,
             command=self.refresh,
         )
         self.traditional = tk.BooleanVar(value=look.language() == "zh-Hant-TW")
         self.lang_box = tk.Checkbutton(
             self.settings,
-            text="游戏是繁體中文",
+            text="遊戲是繁體中文",
             variable=self.traditional,
             command=lambda: look.set_language("zh-Hant-TW" if self.traditional.get() else "zh-Hans-CN"),
         )
         for c in [self.reward, self.lang_box, *self.controls]:
-            c.src = c["text"]
             c.config(
-                text=T(c.src),
                 bg=BG,
                 selectcolor=CARD,
                 fg=TEXT,
@@ -529,15 +510,15 @@ class App(tk.Tk):
                 bd=0,
                 cursor="hand2",
             )
-        self.help = label(self.settings, "操作说明", 13, MUTED, cursor="hand2")
+        self.help = label(self.settings, "操作說明", 13, MUTED, cursor="hand2")
         self.help.pack(side="right")
         self.help.bind("<Button-1>", self.inspect)
         actions = row(main, top=12)
-        self.start_btn = Button(actions, "开始竞秘", self.start, True)
+        self.start_btn = Button(actions, "開始競秘", self.start, True)
         self.start_btn.pack(side="left", fill="x", expand=True)
         self.stop_btn = Button(actions, "停止   F8", self.stop, w=115)
         self.stop_btn.pack(side="left", padx=(10, 0))
-        self.reload = Button(actions, "重启", self.restart, w=78)
+        self.reload = Button(actions, "重啟", self.restart, w=78)
         self.reload.pack(side="left", padx=(10, 0))
         self.stats = row(main, PANEL, top=16)
         self.boxes = []
@@ -551,8 +532,8 @@ class App(tk.Tk):
             num.pack(pady=(4, 0))
             self.boxes.append((title, num))
         logrow = row(main, top=17)
-        label(logrow, "运行记录", 16, TEXT, True).pack(side="left")
-        for name, cmd in [("打开日志", self.open_log), ("复制", self.copy_log)]:
+        label(logrow, "執行記錄", 16, TEXT, True).pack(side="left")
+        for name, cmd in [("開啟日誌", self.open_log), ("複製", self.copy_log)]:
             b = label(logrow, name, 13, GOLD, cursor="hand2")
             b.pack(side="right", padx=(15, 0))
             b.bind("<Button-1>", cmd)
@@ -586,7 +567,7 @@ class App(tk.Tk):
         self.show("card")
         self.tick()
         if self.demo:
-            self.title("SilverPalace 自动助手 · 只读预览")
+            self.title("SilverPalace 自動助手 · 唯讀預覽")
 
     def place(self):
         r = wintypes.RECT()
@@ -637,29 +618,6 @@ class App(tk.Tk):
             self.modes.pack(fill="x", pady=(10, 0), after=self.settings)
         self.refresh()
 
-    def switch_ui(self, event=None):
-        """Show the window in the other script, at once. Only display changes: log files stay Simplified."""
-        global TC
-        TC = not TC
-        try:
-            UI_SETTING.write_text("zh-Hant" if TC else "zh-Hans", encoding="utf-8")
-        except OSError:
-            pass
-        self.ui_btn.config(text="简体界面" if TC else "繁體介面")
-
-        def walk(w):
-            if hasattr(w, "src"):
-                w.config(text=T(w.src))
-            elif isinstance(w, (Button, ModeCard)):
-                w.paint()
-            for c in w.winfo_children():
-                walk(c)
-
-        walk(self)
-        self.hero.draw()
-        self.log_key = None
-        self.refresh()
-
     def toast(self, msg):
         say(self.toast_label, msg)
         self.toast_label.place(relx=0.5, rely=0.91, anchor="s")
@@ -669,11 +627,11 @@ class App(tk.Tk):
         from tkinter import messagebox
 
         ok, desc = game_status()
-        info = "游戏窗口    " + desc + ("   ✓" if ok else "   ·  需要 1920 × 1080 客户区")
-        info += "\n点击助手    " + ("已连接" if self.link else "开始竞秘时请求管理员权限")
-        info += "\n运行目录    " + ("可写" if self.valid else "请解压到可写目录")
-        info += "\n\n请打开中文版游戏，推荐窗口或无边框模式。\n竞秘请进入角色、选关或对局页面。咖啡请先打开对应营业页。\n\n运行时请勿移动鼠标或最小化游戏。咖啡需要保持前台。按 F8 停止。\n竞秘默认自动领奖，每次需 5 行程，不购买补充。日常营业会消耗空闲行程领取奖励。\n日常·速刷每次领奖消耗 20 行程，峰值营业按当前选择自动领奖，行程消耗以游戏显示为准。\n两种循环模式均在行程不足时停止，不自动补充。"
-        messagebox.showinfo(T("环境检查与操作说明"), T(info), parent=self)
+        info = "遊戲視窗    " + desc + ("   ✓" if ok else "   ·  需要 1920 × 1080 客戶區")
+        info += "\n點擊助手    " + ("已連線" if self.link else "開始競秘時請求管理員權限")
+        info += "\n執行目錄    " + ("可寫" if self.valid else "請解壓縮到可寫目錄")
+        info += "\n\n請開啟中文版遊戲，推薦視窗或無邊框模式。\n競秘請進入角色、選關或對局頁面。咖啡請先開啟對應營業頁。\n\n執行時請勿移動滑鼠或最小化遊戲。咖啡需要保持前台。按 F8 停止。\n競秘預設自動領獎，每次需 5 行程，不購買補充。日常營業會消耗空閒行程領取獎勵。\n日常·速刷每次領獎消耗 20 行程，峰值營業按當前選擇自動領獎，行程消耗以遊戲顯示為準。\n兩種循環模式均在行程不足時停止，不自動補充。"
+        messagebox.showinfo(T("環境檢查與操作說明"), T(info), parent=self)
 
     def lines(self):
         return tail(CARD_LOG if self.page == "card" else COFFEE_LOG)
@@ -683,18 +641,18 @@ class App(tk.Tk):
         if path.is_file():
             os.startfile(path)
         else:
-            self.toast("首次运行后生成日志")
+            self.toast("首次執行後產生日誌")
 
     def copy_log(self, event):
         lines = self.lines()
         if not lines:
-            return self.toast("暂无可复制的记录")
+            return self.toast("暫無可複製的記錄")
         self.clipboard_clear()
         self.clipboard_append("\n".join(lines[-60:]))
-        self.toast("已复制最近的记录")
+        self.toast("已複製最近的記錄")
 
     def note(self, msg, coffee=False):
-        """Put a failure where the user looks: a line in 运行记录 (and a toast)."""
+        """Put a failure where the user looks: a line in 執行記錄 (and a toast)."""
         msg = re.sub(r"(?i)UID\s*[:：]?\s*\d+", "UID:****", msg)
         try:
             with open(COFFEE_LOG if coffee else CARD_LOG, "a", encoding="utf-8") as f:
@@ -731,8 +689,8 @@ class App(tk.Tk):
             return  # it logged something itself (a STOP reason, …): that line already explains
         why = self.crash_text("card")
         self.note(
-            f"启动失败：竞秘脚本刚启动就退出了（代码 {proc.returncode}）。"
-            + (f"原因：{why}" if why else "可能被杀毒软件拦截，请把本程序加入信任后重试。")
+            f"啟動失敗：競秘腳本剛啟動就退出了（代碼 {proc.returncode}）。"
+            + (f"原因：{why}" if why else "可能被防毒軟體攔截，請把本程式加入信任後重試。")
         )
 
     def check_coffee(self, pos, deadline):
@@ -744,8 +702,8 @@ class App(tk.Tk):
             self.after(4000, lambda: self.check_coffee(pos, deadline))
             return
         self.note(
-            "启动失败：咖啡脚本没有运行起来。"
-            + (f"原因：{why}" if why else "可能是管理员权限没通过，或被杀毒软件拦截。"),
+            "啟動失敗：咖啡腳本沒有執行起來。"
+            + (f"原因：{why}" if why else "可能是管理員權限沒通過，或被防毒軟體攔截。"),
             coffee=True,
         )
 
@@ -760,17 +718,17 @@ class App(tk.Tk):
     def start(self):
         self.cancel_restart()
         if self.demo:
-            return self.toast("预览模式不会操作游戏")
+            return self.toast("預覽模式不會操作遊戲")
         if self.busy or self.card_active() or coffee_running() or self.pending > time.monotonic():
-            return self.toast("请先停止正在运行的任务")
+            return self.toast("請先停止正在執行的任務")
         ok, desc = game_status()
         if not ok or not self.valid:
             self.note(
-                "没有启动："
+                "沒有啟動："
                 + (
-                    "程序所在文件夹不能写入，请解压到桌面或 D 盘等普通文件夹"
+                    "程式所在資料夾不能寫入，請解壓縮到桌面或 D 槽等普通資料夾"
                     if ok
-                    else f"游戏窗口 {desc}，需要中文版游戏、画面 1920 × 1080"
+                    else f"遊戲視窗 {desc}，需要中文版遊戲、畫面 1920 × 1080"
                 ),
                 self.page != "card",
             )
@@ -782,8 +740,8 @@ class App(tk.Tk):
             if self.page == "card":
                 if not clicker_up():
                     if not run_elevated("clicker"):
-                        raise OSError("没有启动：管理员权限被取消。点击助手需要管理员权限，弹窗时请点「是」")
-                    self.toast("正在启动点击助手…")
+                        raise OSError("沒有啟動：管理員權限被取消。點擊助手需要管理員權限，彈窗時請點「是」")
+                    self.toast("正在啟動點擊助手…")
                     self.until = time.monotonic() + 18
                     self.after(350, self.wait_helper)
                     return
@@ -792,13 +750,13 @@ class App(tk.Tk):
                 (DATA / "stop.flag").unlink(missing_ok=True)
                 extra = [self.mode.get()] if self.mode.get() in ("peak", "fast") else []
                 if not run_elevated("coffee", *extra):
-                    raise OSError("没有启动：管理员权限被取消。咖啡脚本需要管理员权限，弹窗时请点「是」")
+                    raise OSError("沒有啟動：管理員權限被取消。咖啡腳本需要管理員權限，彈窗時請點「是」")
                 self.pending = time.monotonic() + 6
                 pos, deadline = self.log_size(COFFEE_LOG), time.monotonic() + 40
                 self.after(12000, lambda: self.check_coffee(pos, deadline))
         except OSError as e:
             msg = str(e)
-            self.note(msg if msg.startswith("没有启动") else f"启动失败：{msg}", self.page != "card")
+            self.note(msg if msg.startswith("沒有啟動") else f"啟動失敗：{msg}", self.page != "card")
         self.busy = False
         self.refresh()
 
@@ -809,18 +767,18 @@ class App(tk.Tk):
             try:
                 self.launch_card()
             except OSError as e:
-                self.note(f"启动失败：{e}")
+                self.note(f"啟動失敗：{e}")
         elif time.monotonic() < self.until:
             self.after(450, self.wait_helper)
             return
         else:
             why = self.crash_text("clicker")
             self.note(
-                "启动失败：点击助手 18 秒没有响应。"
+                "啟動失敗：點擊助手 18 秒沒有回應。"
                 + (
                     f"原因：{why}"
                     if why
-                    else "可能被杀毒软件拦截，或本机端口 47321 被占用。请把本程序加入杀毒软件信任后重试。"
+                    else "可能被防毒軟體攔截，或本機埠 47321 被佔用。請把本程式加入防毒軟體信任後重試。"
                 )
             )
         self.busy = False
@@ -829,9 +787,9 @@ class App(tk.Tk):
     def launch_card(self):
         ok, desc = game_status()
         if not ok:
-            return self.note(f"没有启动：游戏窗口 {desc}，需要画面 1920 × 1080 且不能最小化")
+            return self.note(f"沒有啟動：遊戲視窗 {desc}，需要畫面 1920 × 1080 且不能最小化")
         if self.card_active() or coffee_running():
-            return self.note("没有启动：已有任务在运行，请先停止")
+            return self.note("沒有啟動：已有任務在執行，請先停止")
         exe, args = command("card")
         args = [exe, *args] + (["--rewards"] if self.rewards.get() else [])
         pos = self.log_size(CARD_LOG)
@@ -853,7 +811,7 @@ class App(tk.Tk):
         if self.busy:
             self.busy = False
             self.refresh()
-            return self.toast("已取消启动")
+            return self.toast("已取消啟動")
         card_on, coffee_on = self.card_active(), coffee_running()
         if coffee_on or (self.page == "coffee" and not card_on):  # stop what is running, whichever tab is shown
             (DATA / "stop.flag").write_text("stop")
@@ -865,7 +823,7 @@ class App(tk.Tk):
             except (OSError, ValueError):
                 pid = self.proc.pid if self.proc else 0
             self.after(40000, lambda p=pid: self.force_stop(p))
-        self.toast("已请求停止")
+        self.toast("已請求停止")
         self.refresh()
 
     def force_stop(self, pid):
@@ -883,7 +841,7 @@ class App(tk.Tk):
             else:
                 os.kill(pid, 9)
             (DATA / "campaign.pid").unlink(missing_ok=True)
-            self.note("已强制停止：竞秘脚本 40 秒内没有响应停止")
+            self.note("已強制停止：競秘腳本 40 秒內沒有回應停止")
         except OSError:
             pass
 
@@ -895,7 +853,7 @@ class App(tk.Tk):
         def wait_stop():
             self.restart_timer = None
             if self.page != "card" or time.monotonic() > deadline:
-                return self.toast("重启已取消")
+                return self.toast("重啟已取消")
             if not self.card_active():
                 self.start()
             else:
@@ -909,26 +867,26 @@ class App(tk.Tk):
         coffee = coffee_running() or self.pending > time.monotonic()
         running = active if card else coffee
         ready, desc = game_status()
-        say(self.status, desc + ("   ·   助手在线" if self.link else ""), fg=GREEN if ready else GOLD)
+        say(self.status, desc + ("   ·   助手已連線" if self.link else ""), fg=GREEN if ready else GOLD)
         if card:
-            start_title = "开始竞秘"
-            mode = "自动领奖" if self.rewards.get() else "跳过领奖"
-            caption = "逐关挑战，通关后切换角色"
+            start_title = "開始競秘"
+            mode = "自動領獎" if self.rewards.get() else "跳過領獎"
+            caption = "逐關挑戰，通關後切換角色"
         else:
             mode, _, caption = COFFEE_MODES[self.mode.get()]
-            start_title = ("开始" if self.mode.get() == "daily" else "开始循环 · ") + mode
+            start_title = ("開始" if self.mode.get() == "daily" else "開始循環 · ") + mode
             say(
                 self.coffee_hint,
-                "领奖消耗空闲行程，跳过已通关关卡"
+                "領獎消耗空閒行程，跳過已通關關卡"
                 if self.mode.get() == "daily"
-                else "循环领奖，行程不足时停止，不自动补充",
+                else "循環領獎，行程不足時停止，不自動補充",
             )
         self.hero.refresh(not card, running, caption, mode)
         say(
             self.foot,
-            "只读预览  ·  不会操作游戏"
+            "唯讀預覽  ·  不會操作遊戲"
             if self.demo
-            else ("运行时请勿移动鼠标或最小化游戏" if ready else "请打开中文版游戏，客户区设为 1920 × 1080"),
+            else ("執行時請勿移動滑鼠或最小化遊戲" if ready else "請開啟中文版遊戲，客戶區設為 1920 × 1080"),
         )
         for c in [self.reward, self.lang_box, *self.controls]:
             c.config(state="disabled" if running or self.busy else "normal")
@@ -936,7 +894,7 @@ class App(tk.Tk):
             m.set(not (running or self.busy))
         self.start_btn.set(
             not (active or coffee or self.busy),
-            ("正在连接…" if self.busy else "运行中" if running else start_title),
+            ("正在連線…" if self.busy else "執行中" if running else start_title),
         )
         self.stop_btn.set(running or self.busy or self.restart_timer is not None)
         self.reload.set(card and running)
@@ -948,7 +906,8 @@ class App(tk.Tk):
         if self.log_key == lines:
             return
         self.log_key = lines
-        marker = "自动推关开始" if card else "开始，F8"
+        lines = [traditional(l) for l in lines]
+        marker = "自動推關開始" if card else "開始，F8"
         last = max((i for i, l in enumerate(lines) if marker in l), default=0)
         events = lines[last:]
         if card:
@@ -958,24 +917,24 @@ class App(tk.Tk):
             )
             data = [
                 ("最近回合", rnd),
-                ("通关难度", sum("通关，点结算" in l for l in events)),
-                ("胜利回合", sum(" 胜利 " in l for l in events)),
-                ("挑战失败", sum("失败，重新挑战" in l or "单局结束，失败" in l for l in events)),
+                ("通關難度", sum("通關，點結算" in l for l in events)),
+                ("勝利回合", sum(" 勝利 " in l for l in events)),
+                ("挑戰失敗", sum("失敗，重新挑戰" in l or "單局結束，失敗" in l for l in events)),
             ]
         else:
-            # 日志只保留最近 400 行，循环领奖使用脚本确认的累计数。
+            # 日誌只保留最近 400 行，循環領獎使用腳本確認的累計數。
             total = next(
-                (int(m[1]) for line in reversed(events) if (m := re.search(r"已领取，累计 (\d+) 次", line))), None
+                (int(m[1]) for line in reversed(events) if (m := re.search(r"已領取，累計 (\d+) 次", line))), None
             )
             data = [
                 (key, sum(value in l for l in events))
                 for key, value in [
                     ("完成配料", "下一步 1"),
                     ("控制火候", "控制火候"),
-                    ("打发操作", "牛奶打发"),
+                    ("打發操作", "牛奶打發"),
                 ]
             ]
-            data.append(("累计领奖", total if total is not None else sum("已领取" in l for l in events)))
+            data.append(("累計領獎", total if total is not None else sum("已領取" in l for l in events)))
         for (t, n), (title, value) in zip(self.boxes, data):
             say(t, title)
             n.config(text=str(value) if events else "—")
@@ -983,10 +942,10 @@ class App(tk.Tk):
         self.log.config(state="normal")
         self.log.delete("1.0", "end")
         if not lines:
-            self.log.insert("end", T("\n   等待首次运行\n\n"), "time")
+            self.log.insert("end", T("\n   等待首次執行\n\n"), "time")
             self.log.insert(
                 "end",
-                T("   出牌、商店和回合结果会显示在这里。" if card else "   配料、火候和打发进度会显示在这里。"),
+                T("   出牌、商店和回合結果會顯示在這裡。" if card else "   配料、火候和打發進度會顯示在這裡。"),
                 "time",
             )
         for ln in lines[-80:]:
@@ -1022,7 +981,7 @@ def main():
     # one window only: a second launch just brings the open one forward
     ctypes.windll.kernel32.CreateMutexW(None, False, "SilverPalaceAutoHelper")
     if ctypes.windll.kernel32.GetLastError() == 183:  # ERROR_ALREADY_EXISTS
-        h = u.FindWindowW(None, "SilverPalace 自动助手")
+        h = u.FindWindowW(None, "SilverPalace 自動助手")
         if h:
             u.ShowWindow(h, 9)
             u.SetForegroundWindow(h)

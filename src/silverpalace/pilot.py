@@ -52,7 +52,7 @@ def check():
     h = capture.find_window()
     b = capture.client_rect(h)
     if u.IsIconic(h) or (b["width"], b["height"]) != (1920, 1080):
-        raise SystemExit("游戏最小化或尺寸变化")  # background mode: game may be covered
+        raise SystemExit("遊戲最小化或尺寸變化")  # background mode: game may be covered
 
 
 def click(x, y, delay=0.7):
@@ -119,7 +119,7 @@ def confident(cards, expected=None):
 def verify_target(box, first, previous, full=None):
     value = confirmed_target(first, lambda: game.read_num(box, grab=True), previous, full, log)
     if value is None:
-        raise SystemExit("目标分未确认")
+        raise SystemExit("目標分未確認")
     return value
 
 
@@ -131,20 +131,20 @@ def check_action(action, idx, size, discards):
         or len(set(idx)) != len(idx)
         or (action == "discard" and discards < 1)
     ):
-        raise SystemExit("选牌指令异常，未点击")
+        raise SystemExit("選牌指令異常，未點擊")
 
 
 def hand(st, ls):
     status, _ = game.status(ls)
     rnd = status.get("round") or st.get("banner")
     if not rnd:
-        raise SystemExit("回合未识别")
+        raise SystemExit("回合未識別")
     if st.get("selecting"):
         reset = next(
             (l for l in ls if l["t"].strip() == "重置" and abs(l["cx"] - 350) < 65 and abs(l["cy"] - 810) < 40), None
         )
         if reset:
-            log("选牌异常，重置后重新识别")
+            log("選牌異常，重置後重新識別")
             click(reset["cx"], reset["cy"])
         st.pop("selecting")
         save(st)
@@ -157,9 +157,9 @@ def hand(st, ls):
             time.sleep(0.8)
             return
         log(
-            "手牌识别",
+            "手牌識別",
             len(h),
-            "界面张数",
+            "介面張數",
             expected,
             "低置信位置",
             [
@@ -168,10 +168,10 @@ def hand(st, ls):
                 if c["rank_conf"] < 0.8 or c["suit_conf"] < 0.6
             ],
         )
-        raise SystemExit("手牌不确定")
+        raise SystemExit("手牌不確定")
     st["unsure"] = 0
     if any(c["selected"] for c in h):
-        raise SystemExit("已选牌，检查状态")
+        raise SystemExit("已選牌，檢查狀態")
     cards = [c["card"] for c in h]
     if st.get("cur_round") != rnd:
         st.update(cur_round=rnd, disc=st["max_disc"], plays=st["max_plays"], pred=0, seen=[])
@@ -179,7 +179,7 @@ def hand(st, ls):
         if status.get(key, "").isdigit() and 0 <= int(status[key]) <= 7:
             st[target] = int(status[key])
     if st["plays"] < 1:
-        raise SystemExit("无出牌次数")
+        raise SystemExit("無出牌次數")
     me = my_score()
     r, n = rnd.split("/")
     box = (1803, 137, 1900, 177)
@@ -189,15 +189,15 @@ def hand(st, ls):
         previous = st.get("verified_target") if st.get("verified_round") != rnd else None
         opp = verify_target(box, opp, previous, status.get("opp"))
         st.update(verified_round=rnd, verified_target=opp)
-        log("目标已核对", rnd, opp)
+        log("目標已核對", rnd, opp)
     if me is None or me != st.get("pred", 0):
         check_me = my_score(grab=True)
         if me is None or check_me != me:
-            raise SystemExit("我方分数未确认")
+            raise SystemExit("我方分數未確認")
     if me >= opp:
         st["won_wait"] = st.get("won_wait", 0) + 1  # win screen still animating in: wait, but never silently forever
         if st["won_wait"] > 10:
-            raise SystemExit("分数异常（我方>=对方但没出胜利画面）")
+            raise SystemExit("分數異常（我方>=對方但沒出勝利畫面）")
         time.sleep(1.2)
         return
     st["won_wait"] = 0
@@ -205,11 +205,11 @@ def hand(st, ls):
     st["targets"].setdefault(n, {})[r] = opp
     action, idx, best = plan(cards, st, opp - me)
     check_action(action, idx, len(cards), st["disc"])
-    log(rnd, me, "/", opp, "出弃", st["plays"], st["disc"], " ".join(cards), best["牌型"], best["分数"], action, idx)
+    log(rnd, me, "/", opp, "出棄", st["plays"], st["disc"], " ".join(cards), best["牌型"], best["分数"], action, idx)
     check()
     again = game.hand(False)[1]
     if not confident(again, len(cards)) or any(c["selected"] for c in again) or [c["card"] for c in again] != cards:
-        raise SystemExit("手牌变化")
+        raise SystemExit("手牌變化")
     st["selecting"] = True
     save(st)
     game.select(idx)
@@ -278,16 +278,16 @@ def shop(st, ls):
             count and int(count[1]) == len(st["knowers"]) + 1 and st.get("pending")
         ):  # bought, but the script was stopped before recording it
             st["knowers"].append(st["pending"])
-            log("补记知情者", st["pending"]["name"])
+            log("補記知情者", st["pending"]["name"])
             st["pending"] = None
         while count and int(count[1]) > len(st["knowers"]):  # unknown extra knower: keep a placeholder so play goes on
             st["knowers"].append(dict(id="named", name="未知知情者"))
-            log("补记未知知情者")
+            log("補記未知知情者")
         if count and int(count[1]) < len(st["knowers"]):
             st["knowers"] = st["knowers"][: int(count[1])]
-            log("知情者按屏幕修正", count[1])
+            log("知情者按螢幕修正", count[1])
         if count and int(count[1]) != len(st["knowers"]):
-            log("知情者数量不符", t)
+            log("知情者數量不符", t)
             return False
         if count:
             st["slots"] = int(count[2])
@@ -305,17 +305,17 @@ def shop(st, ls):
         if money is None and turn > 0:
             return True  # already shopped this round: just go on to the next round
         if money is None or money > 150:
-            log("停止，钱读不到", money)
+            log("停止，錢讀不到", money)
             return False
         for w, n, x, y, rec in rows:
             local = game.price((x, y))
             full = displayed_price(ls, x, y)
             if full and local not in (99, full):
-                log("价格不一致，跳过", n, full, local)
+                log("價格不一致，跳過", n, full, local)
                 continue
             cost = full or local
             if cost == 99:
-                log("价格未识别，跳过", n)
+                log("價格未識別，跳過", n)
                 continue
             if cost > money or not 1 <= cost <= 18 or (money - cost < 5 and w < 10):
                 continue
@@ -325,14 +325,14 @@ def shop(st, ls):
             if not any(row[1:4] == (n, x, y) for row in market.offers(st, verify)) or "下一回合" not in text(verify):
                 return False
             if displayed_price(verify, x, y) not in (None, cost):
-                log("价格不一致，跳过", n)
+                log("價格不一致，跳過", n)
                 continue
             st["pending"] = rec
             save(st)  # remembered in case we are stopped before the purchase is recorded
             click(x, y, 1.25)
             after = settled_balance(money - cost)
             if after != money - cost:
-                log("交易待核实", money, n, cost, after)
+                log("交易待核實", money, n, cost, after)
                 return False
             if rec:
                 st["knowers"].append(rec)
@@ -343,13 +343,13 @@ def shop(st, ls):
             st["pending"] = None
             st.setdefault("owned", []).append(n)
             save(st)
-            log("买入", n, cost, after, rec)
+            log("買入", n, cost, after, rec)
             break
         else:
             if money >= 23 and turn < 3 and any(l["t"].strip() == "更换" and abs(l["cx"] - 748) < 25 for l in ls):
                 click(748, 967, 1.55)
                 if game.money() == money:
-                    log("更换未确认")
+                    log("更換未確認")
                     return False
                 continue
             return any(
@@ -374,9 +374,9 @@ def run():
             b = next((l for l in ls if l["t"].strip() == "取消"), None)
             if b:
                 click(b["cx"], b["cy"])
-            return log("停止，补充提示")
+            return log("停止，補充提示")
         if "竞秘失败" in t or "领取奖励" in t or "重新挑战" in t or "红藤尽头" in t or "结算" in t:
-            return log("停止，结算", t[:250])
+            return log("停止，結算", t[:250])
         if "桌边服务" in t and "下一回合" in t:
             if not shop(st, ls):
                 return
@@ -391,7 +391,7 @@ def run():
                 if k["name"] == "苦修" and st["disc"] >= 3:
                     k["mult"] = round(k.get("mult", 1) + 0.3, 2)
             save(st)
-            log("胜利", st.get("cur_round"))
+            log("勝利", st.get("cur_round"))
             click(960, 250, 1.0)  # clue/victory page: skip at once
         elif ("出牌" in t or "弃牌" in t) and ("对方" in t or "火漆" in t) and "回合" in t:
             hand(st, ls)
@@ -399,7 +399,7 @@ def run():
             time.sleep(0.55)
             continue
         idle = time.monotonic()
-    log("停止，无法确认界面", t[:300])
+    log("停止，無法確認介面", t[:300])
 
 
 if __name__ == "__main__":

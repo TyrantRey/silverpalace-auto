@@ -57,26 +57,26 @@ class CoffeeLoopTests(unittest.TestCase):
         received = {"exit", "again"}
         pages = [reward] + [reward, reward, received, received] * 1800
         pages += [{"claim3", "red"}] * 2
-        self.assertEqual(self.simulate("peak", pages, "共领奖 1800 次"), [(1298, 988), (1213, 988)] * 1800)
+        self.assertEqual(self.simulate("peak", pages, "共領獎 1800 次"), [(1298, 988), (1213, 988)] * 1800)
 
     def test_fast_replay_then_red_cost(self):
         pages = [{"daily", "start"}] * 3 + [{"claim3"}] * 2
         pages += [{"exit", "again"}] * 2 + [{"claim3", "red"}] * 2
-        clicks = self.simulate("fast", pages, "共领奖 1 次")
+        clicks = self.simulate("fast", pages, "共領獎 1 次")
         self.assertEqual(clicks[2:], [(1298, 988), (1213, 988)])
 
     def test_fast_refill_does_not_count_as_reward(self):
         pages = [{"daily", "start"}] * 3 + [{"claim3"}] * 2 + [{"refill"}] * 2
-        clicks = self.simulate("fast", pages, "共领奖 0 次")
+        clicks = self.simulate("fast", pages, "共領獎 0 次")
         self.assertEqual(clicks[2:], [(1298, 988), (788, 763)])
 
     def test_peak_menu_mismatch_stops_before_start(self):
         pages = [{"peak", "peakstart"}] * 2
-        self.assertEqual(self.simulate("peak", pages, "开局界面与模板不符"), [])
+        self.assertEqual(self.simulate("peak", pages, "開局介面與模板不符"), [])
 
     def test_unverified_reward_layout(self):
         for mode, menu in [("fast", [{"daily", "start"}] * 3), ("peak", [{"peak", "peakstart", "two"}] * 2)]:
-            clicks = self.simulate(mode, menu + [{"claim", "cost"}], "无法核对")
+            clicks = self.simulate(mode, menu + [{"claim", "cost"}], "無法核對")
             self.assertNotIn((1205, 990), clicks)
 
     def test_stop_while_waiting_for_focus(self):

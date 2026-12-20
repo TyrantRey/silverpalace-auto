@@ -108,7 +108,7 @@ def watchdog():
                     f.write(time.strftime("\n== %H:%M:%S quiet %ds ==\n") % quiet)
                     f.flush()
                     faulthandler.dump_traceback(f)
-                log("卡住超过45秒，已记录位置，自动重来")
+                log("卡住超過45秒，已記錄位置，自動重來")
                 _thread.interrupt_main()
 
     threading.Thread(target=loop, daemon=True).start()
@@ -121,7 +121,7 @@ def main():
     if not mutex or kernel.GetLastError() == 183:
         if mutex:
             kernel.CloseHandle(ctypes.c_void_p(mutex))
-        return log("STOP 无法独占竞秘任务")
+        return log("STOP 無法獨佔競秘任務")
     pid = root / "campaign.pid"
     try:
         (root / "card.stop").unlink(missing_ok=True)
@@ -140,7 +140,7 @@ def _main():
     moved = time.monotonic()  # loops that click nothing: stop instead of retrying forever
     tried = False
     one = "--one" in sys.argv
-    log("自动推关开始（F8 停止）")
+    log("自動推關開始（F8 停止）")
     watchdog()
     while True:
         if f8():
@@ -155,13 +155,13 @@ def _main():
             if any(word in t for word in ("补充", "行程不足", "购买铁币", "铁币不足")) or (tried and "购买" in t):
                 cancel = btn(ls, "取消")
                 if not cancel:
-                    return log("STOP 未识别取消，不购买")
+                    return log("STOP 未識別取消，不購買")
                 tried = True
                 click(cancel["cx"], cancel["cy"], 2)
-                log("取消补充，不购买")
+                log("取消補充，不購買")
                 continue
             if "红藤尽头" in t and btn(ls, "结算"):
-                log("通关，点结算")
+                log("通關，點結算")
                 last = "win"
                 losses = 0
                 click(*FIX["结算"], 5)
@@ -175,51 +175,51 @@ def _main():
                 retry = btn(ls, "重新挑战")
                 skip = btn(ls, "跳过")
                 if not reward or not (retry or skip):
-                    return log("STOP 结算按钮未确认")
+                    return log("STOP 結算按鈕未確認")
                 lost = "失败" in t or bool(retry and not skip and last != "win")
                 if lost:
                     last = "loss"
                 energy = stamina(ls)
                 if "--rewards" in sys.argv and not tried and (energy is None or energy >= 5):
                     tried = True
-                    log("尝试领取奖励，行程", energy)
+                    log("嘗試領取獎勵，行程", energy)
                     click(reward["cx"], reward["cy"], 5)
                     continue
                 if one and lost:
-                    return log("单局结束，失败")
+                    return log("單局結束，失敗")
                 if lost:
                     losses += 1
                     if losses >= 5:
-                        return log("STOP 连续失败", losses)
+                        return log("STOP 連續失敗", losses)
                     if not retry:
-                        return log("STOP 未识别重新挑战")
+                        return log("STOP 未識別重新挑戰")
                     new_run()
                     tried = False
-                    log("失败，重新挑战")
+                    log("失敗，重新挑戰")
                     click(retry["cx"], retry["cy"], 5)
                     continue
                 if not skip:
-                    return log("STOP 未识别跳过，保留结算页")
-                log("跳过领奖")
+                    return log("STOP 未識別跳過，保留結算頁")
+                log("跳過領獎")
                 click(skip["cx"], skip["cy"], 4)
                 if one:
-                    return log("单局结束")
+                    return log("單局結束")
                 continue
             if btn(ls, "重新挑战") and btn(ls, "退出"):  # after claim/skip
                 if one:
-                    return log("单局结束")
+                    return log("單局結束")
                 tried = False
                 name = "重新挑战" if last == "loss" else "退出"
                 if last == "loss":
                     new_run()
-                log("点", name)
+                log("點", name)
                 click(btn(ls, name)["cx"], btn(ls, name)["cy"], 5)
                 continue
             if "开始竞秘" in t:
                 tried = False
                 last = None
                 new_run()
-                log("开新局", re.search(r"难度\S{0,4}", t)[0] if re.search(r"难度\S{0,4}", t) else "")
+                log("開新局", re.search(r"难度\S{0,4}", t)[0] if re.search(r"难度\S{0,4}", t) else "")
                 click(*FIX["开始竞秘"], 6)
                 continue
             if btn(ls, "挑战"):  # character page (OCR often garbles 已通关 into 已通）)
@@ -234,7 +234,7 @@ def _main():
                                 break
                             time.sleep(1.5)
                         if re.search("未解锁|解锁条件", t2):
-                            return log("STOP 下一个角色未解锁，全部角色已打完")
+                            return log("STOP 下一個角色未解鎖，全部角色已打完")
                         if btn(ls2, "挑战") and not re.search(r"已通.?3[/／]3", t2):
                             break
                     else:
@@ -243,13 +243,13 @@ def _main():
                         im = Image.open(look.SHOT).convert("RGB")
                         ImageDraw.Draw(im).rectangle((0, im.height - 45, 420, im.height), fill=0)
                         im.save(root / "char_done.png")
-                        return log("STOP 切换下一个角色失败（看 char_done.png）")
-                    log("角色全通，切到下一个角色", t2[:80])
+                        return log("STOP 切換下一個角色失敗（看 char_done.png）")
+                    log("角色全通，切到下一個角色", t2[:80])
                     continue
                 json.dump(
                     dict(no_face="没有人物" in t), open(root / "character.json", "w", encoding="utf-8")
                 )  # character rules for the shop
-                log("点挑战")
+                log("點挑戰")
                 click(*FIX["挑战"], 5)
                 continue
             before = MOVES + pilot.CLICKS
@@ -261,15 +261,15 @@ def _main():
             stuck = stuck + 1 if seen == before else 0
             if stuck >= 5 and time.monotonic() - moved > 90:
                 return log(
-                    "STOP 页面一直没有进展（游戏语言需与助手里选的一致、分辨率 1920×1080），最后：", pilot.LAST[:120]
+                    "STOP 頁面一直沒有進展（遊戲語言需與助手裡選的一致、解析度 1920×1080），最後：", pilot.LAST[:120]
                 )
         except SystemExit as e:
-            if any(k in str(e) for k in ("鼠标", "前台", "失焦")):  # user moved the mouse / focus fight: transient
+            if any(k in str(e) for k in ("滑鼠", "前台", "失焦")):  # user moved the mouse / focus fight: transient
                 transient += 1
                 if transient >= 120:
-                    return log("STOP 游戏一直无法切到前台或鼠标被占用：", str(e)[:60])
+                    return log("STOP 遊戲一直無法切到前台或滑鼠被佔用：", str(e)[:60])
                 if transient in (1, 20, 60):
-                    log("等一下再点", str(e)[:60])
+                    log("等一下再點", str(e)[:60])
                 try:
                     os.utime(root / "auto.log")  # waiting, not hung: keeps the 45 s watchdog quiet
                 except OSError:
@@ -279,23 +279,23 @@ def _main():
             if str(e).startswith((capture.SIZE_ERR, look.LANG_ERR, "模板缺失")):
                 return log("STOP", e)  # retrying can't fix these
             errors += 1
-            log("出错，重试", errors, e)
+            log("出錯，重試", errors, e)
             if str(e) == "F8" or errors >= 6:
                 return log("STOP", e)
             nap(2)
         except KeyboardInterrupt:  # from the watchdog: start the page loop over
             kicks += 1
             if kicks >= 4:
-                return log("STOP 多次卡住没有进展（看 hang_trace.txt）")
+                return log("STOP 多次卡住沒有進展（看 hang_trace.txt）")
             nap(1)
             continue
         except Exception as e:
             import traceback
 
             errors += 1
-            log("异常，重试", errors, repr(e)[:200], traceback.format_exc()[-600:].replace(chr(10), " / "))
+            log("異常，重試", errors, repr(e)[:200], traceback.format_exc()[-600:].replace(chr(10), " / "))
             if errors >= 6:
-                return log("STOP 异常过多")
+                return log("STOP 異常過多")
             nap(2)
 
 

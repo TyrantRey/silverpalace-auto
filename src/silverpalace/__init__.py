@@ -1,1 +1,1 @@
-"""SilverPalace 白银之城自动助手."""
+"""SilverPalace 白銀之城自動助手."""

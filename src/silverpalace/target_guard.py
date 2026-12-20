@@ -15,7 +15,7 @@ def confirmed_target(first, read_again, previous=None, full=None, log=None):
         return first
     reads = [read_again() for _ in range(3)]
     if log:
-        log("目标复读", first, second, reads)
+        log("目標複讀", first, second, reads)
     for value in reads:
         if value and value >= 100 and reads.count(value) >= 2:
             # An implausible spike needs independent evidence, not just identical crops.

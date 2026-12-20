@@ -18,7 +18,7 @@ RANKS = "23456789TJQKA"
 def parse(hand):
     cards = hand.upper().replace("10", "T").split()
     if not 1 <= len(cards) <= 12 or any(len(c) != 2 or c[0] not in RANKS or c[1] not in "MRSF" for c in cards):
-        raise ValueError("例 AM AR KM KR 10M 9R 8M 7R，M月 R玫瑰 S雪 F绿")
+        raise ValueError("例 AM AR KM KR 10M 9R 8M 7R，M月 R玫瑰 S雪 F綠")
     return cards
 
 
@@ -45,7 +45,7 @@ def classify(cards):
     if kind[0] == 2:
         return "成对"
     if kind[0] == 5:
-        raise ValueError("五张相同点数未验证")
+        raise ValueError("五張相同點數未驗證")
     return "散证"
 
 

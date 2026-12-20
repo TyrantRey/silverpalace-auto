@@ -17,7 +17,7 @@ def act(op, *a):
             raise SystemExit("F8")
         h = capture.find_window()
         if capture.u.IsIconic(h) or tuple(capture.client_rect(h)[k] for k in ("width", "height")) != capture.SIZE:
-            raise SystemExit("游戏最小化或尺寸改变")
+            raise SystemExit("遊戲最小化或尺寸改變")
     cmd = {"op": op}
     if len(a) >= 2:
         cmd.update(x=int(a[0]), y=int(a[1]))

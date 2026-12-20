@@ -22,7 +22,7 @@ from .paths import DATA, RESOURCES
 
 SERVER = RESOURCES / "ocr_server.ps1"
 SHOT = os.path.join(tempfile.gettempdir(), "sp_shot.png")
-LANGUAGES = {"zh-Hans-CN": "简体中文", "zh-Hant-TW": "繁體中文"}  # game languages the bot reads
+LANGUAGES = {"zh-Hans-CN": "簡體中文", "zh-Hant-TW": "繁體中文"}  # game languages the bot reads
 LANG = "zh-Hans-CN"
 SETTING = DATA / "language.txt"  # the game language chosen in the window; missing = LANG
 # Traditional characters that Windows' own mapping (LCMapStringEx) leaves alone or maps to a rare form.
@@ -54,7 +54,7 @@ def simplify(s):
     return (out.value if n else s).translate(EXTRA)
 
 
-LANG_ERR = "缺少文字识别语言包"  # campaign.py stops at once on this prefix instead of retrying
+LANG_ERR = "缺少文字識別語言包"  # campaign.py stops at once on this prefix instead of retrying
 
 
 def clean(s):
@@ -87,7 +87,7 @@ def _ask(path, lang):
     if txt.startswith("NOLANG") and lang not in LANGUAGES:
         return _ask(path, language())  # digits read with any language
     if txt.startswith("NOLANG"):
-        raise SystemExit(f"{LANG_ERR}：请在 Windows「设置 → 时间和语言 → 语言」里安装 {lang} 的光学字符识别（OCR）")
+        raise SystemExit(f"{LANG_ERR}：請在 Windows「設定 → 時間與語言 → 語言」裡安裝 {lang} 的光學字元識別（OCR）")
     if not txt or txt.startswith("ERR"):
         raise RuntimeError(txt or "ocr server closed")
     return json.loads(txt)

@@ -116,7 +116,7 @@ def remember():
         fg = u.GetForegroundWindow()
         t = ctypes.create_unicode_buffer(200)
         u.GetWindowTextW(fg, t, 200)
-        if t.value != "SilverPalace 自动助手":  # the user just pressed Start in our window: don't bounce back to it
+        if t.value != "SilverPalace 自動助手":  # the user just pressed Start in our window: don't bounce back to it
             _saved["hwnd"] = fg
             _saved["pos"] = pos()
     touch()
@@ -176,7 +176,7 @@ def handle(cmd):
             if fg:
                 break
         if not fg:
-            return dict(ok=False, err="游戏不在前台，切换失败，未操作")
+            return dict(ok=False, err="遊戲不在前台，切換失敗，未操作")
     if op == "focus":
         return dict(ok=True, fg=True)
     if op not in ("click", "move", "drag") or (box["width"], box["height"]) != (
@@ -190,7 +190,7 @@ def handle(cmd):
     sx, sy = box["left"] + cmd["x"], box["top"] + cmd["y"]
     n = move_to(sx, sy) or move_to(sx, sy) or move_to(sx, sy)  # the user's hand may nudge the mouse: try 3 times
     if not n:
-        return dict(ok=False, err="鼠标没移到目标位置，未点击", target=(sx, sy), pos=pos())
+        return dict(ok=False, err="滑鼠沒移到目標位置，未點擊", target=(sx, sy), pos=pos())
     if op == "click":
         time.sleep(0.08)
         n += send(0x2)

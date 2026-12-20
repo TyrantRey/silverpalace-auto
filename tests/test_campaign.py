@@ -61,12 +61,12 @@ class NoProgressTests(unittest.TestCase):
 
     def test_stops_after_long_idle(self):
         lines, _ = self.run_idle(20)
-        self.assertTrue(lines[-1].startswith("STOP 页面一直没有进展"), lines[-3:])
+        self.assertTrue(lines[-1].startswith("STOP 頁面一直沒有進展"), lines[-3:])
 
     def test_not_before_90s(self):  # 1 s per pass: 5 idle passes alone must not stop it
         lines, calls = self.run_idle(1)
         self.assertGreater(calls, 30)
-        self.assertTrue(lines[-1].startswith("STOP 页面一直没有进展"))
+        self.assertTrue(lines[-1].startswith("STOP 頁面一直沒有進展"))
 
 
 if __name__ == "__main__":

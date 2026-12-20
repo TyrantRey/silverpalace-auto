@@ -120,7 +120,7 @@ def templates():
     # A missing rank is never reported as '?': its cards match the nearest other rank with high confidence.
     missing = [r for r in RANKS if r not in out]
     if missing:
-        raise SystemExit(f"模板缺失：缺少点数 {' '.join(missing)} 的可用模板（{TPL}），请重新下载安装")
+        raise SystemExit(f"模板缺失：缺少點數 {' '.join(missing)} 的可用模板（{TPL}），請重新下載安裝")
     return out
 
 

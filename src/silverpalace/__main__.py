@@ -33,7 +33,7 @@ def selftest():
 def run_part(mode, args):
     if sys.stdout is None:  # windowed exe / pythonw: no console
         sys.stdout = sys.stderr = open(os.devnull, "w", encoding="utf-8")
-    crash = DATA / f"{mode}_error.txt"  # the window shows this in 运行记录 if the part dies
+    crash = DATA / f"{mode}_error.txt"  # the window shows this in 執行記錄 if the part dies
     crash.unlink(missing_ok=True)
     try:
         if mode == "card":

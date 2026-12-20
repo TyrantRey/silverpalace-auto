@@ -72,12 +72,12 @@ def cmd_look():
     lines, _ = look.look()
     s, _ = status(lines)
     st = advise.load_state()
-    print("状态", json.dumps(s, ensure_ascii=False), "知情者", [k["name"] for k in st["knowers"]])
+    print("狀態", json.dumps(s, ensure_ascii=False), "知情者", [k["name"] for k in st["knowers"]])
     bad = [i + 1 for i, c in enumerate(h) if c["rank_conf"] < 0.85 or c["suit_conf"] < 0.6]
-    print("手牌", " ".join(f"{i + 1}:{c['card']}" for i, c in enumerate(h)), "| 不确定:", bad or "无")
+    print("手牌", " ".join(f"{i + 1}:{c['card']}" for i, c in enumerate(h)), "| 不確定:", bad or "無")
     if h and not bad:
         for r in advise.solve(" ".join(c["card"] for c in h), st)[:3]:
-            print("建议", r["位置"], r["牌型"], f"{r['传闻']}x{r['可信度']}={r['分数']}")
+            print("建議", r["位置"], r["牌型"], f"{r['传闻']}x{r['可信度']}={r['分数']}")
     json.dump(h, open(os.path.join(tempfile.gettempdir(), "sp_hand.json"), "w"))
 
 
@@ -105,7 +105,7 @@ def select(idx):
             c = h[i - 1]
             act("click", c["x"], c["y"] - (60 if c["selected"] else 0))
             time.sleep(0.13)
-    raise SystemExit(f"选中不符: 想要 {sorted(idx)} 实际 {sorted(got)}，未出牌")
+    raise SystemExit(f"選中不符: 想要 {sorted(idx)} 實際 {sorted(got)}，未出牌")
 
 
 def cmd_go(btn, idx, wait):
@@ -114,7 +114,7 @@ def cmd_go(btn, idx, wait):
     time.sleep(wait)
     lines, _ = look.look()
     s, t = status(lines)
-    print("结果", json.dumps(s, ensure_ascii=False))
+    print("結果", json.dumps(s, ensure_ascii=False))
     print("文字", t[:300])
 
 
@@ -241,9 +241,9 @@ def main():
         act("click", 960, 250)
         time.sleep(4)
         print(" | ".join(f"{l['t']}@{l['cx']},{l['cy']}" for l in look.look()[0]))
-        print("线索", money())
+        print("線索", money())
     elif c == "money":
-        print("线索", money())
+        print("線索", money())
     elif c == "learn":
         a_ = recog.load(SHOT)
         l, t = recog.cards(a_)[int(a[0]) - 1]

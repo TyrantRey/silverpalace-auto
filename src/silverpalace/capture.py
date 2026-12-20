@@ -31,7 +31,7 @@ def find_window(title="SilverPalace"):
 
     u.EnumWindows(cb, 0)
     if not hits:
-        raise SystemExit("找不到 SilverPalace 窗口")
+        raise SystemExit("找不到 SilverPalace 視窗")
     return hits[0]
 
 
@@ -66,7 +66,7 @@ def screen_shot(path, box):
 
 
 SIZE = (1920, 1080)  # every crop and click coordinate is native 1920x1080 client px; never rescale
-SIZE_ERR = "分辨率异常"  # campaign.py stops at once on this prefix instead of retrying
+SIZE_ERR = "解析度異常"  # campaign.py stops at once on this prefix instead of retrying
 
 
 def grab(path="shot.png", retries=3):
@@ -78,7 +78,7 @@ def grab(path="shot.png", retries=3):
             time.sleep(0.3)
         h = find_window()
         if u.IsIconic(h):
-            raise SystemExit("游戏窗口被最小化了")
+            raise SystemExit("遊戲視窗被最小化了")
         box = client_rect(h)
         size = (box["width"], box["height"])
         if size != SIZE:
@@ -89,7 +89,7 @@ def grab(path="shot.png", retries=3):
             size = im.size  # PrintWindow sizes the frame at its own moment
         if size == SIZE:
             return path, box
-    raise SystemExit(f"{SIZE_ERR}：游戏画面是 {size[0]}×{size[1]}，需要 1920×1080")
+    raise SystemExit(f"{SIZE_ERR}：遊戲畫面是 {size[0]}×{size[1]}，需要 1920×1080")
 
 
 if __name__ == "__main__":

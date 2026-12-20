@@ -1,7 +1,7 @@
 [project]
 name = "silverpalace-auto"
 version = "1.1.0"
-description = "SilverPalace 白银之城自动助手：竞秘 · 红藤秘弈 与 咖啡工坊"
+description = "SilverPalace 白銀之城自動助手：競秘 · 紅藤秘弈 與 咖啡工坊"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]

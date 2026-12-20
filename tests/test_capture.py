@@ -120,7 +120,7 @@ class CampaignStopTests(unittest.TestCase):
             patch.object(c, "log") as log,
             patch.object(c, "click"),
             patch.object(c, "new_run"),
-            patch.object(c.pilot, "run", side_effect=SystemExit(capture.SIZE_ERR + "：游戏画面是 1280×720")) as run,
+            patch.object(c.pilot, "run", side_effect=SystemExit(capture.SIZE_ERR + "：遊戲畫面是 1280×720")) as run,
             patch.object(c.time, "sleep"),
         ):
             c._main()
